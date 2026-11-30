@@ -75,7 +75,7 @@ export const TargetStatusCard = ({
 
 const toneColor = (tone: Tone) => (tone === 'success' ? '34 170 120' : tone === 'warning' ? '233 154 46' : '96 150 255')
 
-const StatusBar = styled.div<{ $tone: Tone }>`
+export const StatusBar = styled.div<{ $tone: Tone }>`
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -92,7 +92,7 @@ const StatusBar = styled.div<{ $tone: Tone }>`
   }
 `
 
-const StateIcon = styled.span<{ $tone: Tone }>`
+export const StateIcon = styled.span<{ $tone: Tone }>`
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -108,7 +108,7 @@ const StateIcon = styled.span<{ $tone: Tone }>`
   }
 `
 
-const Copy = styled.div`
+export const Copy = styled.div`
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -171,17 +171,17 @@ const Divider = styled.span`
   background: var(--color-border);
 `
 
-const ConfigPath = styled.span`
+export const ConfigPath = styled.span`
   flex-basis: 100%;
   color: var(--color-text-3);
 `
 
-const Notice = styled.span`
+export const Notice = styled.span`
   flex-basis: 100%;
   white-space: normal;
 `
 
-const Action = styled.button`
+export const Action = styled.button`
   flex: 0 0 auto;
   height: 24px;
   padding: 0 10px;

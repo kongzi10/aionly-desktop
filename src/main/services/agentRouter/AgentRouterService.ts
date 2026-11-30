@@ -200,42 +200,33 @@ export class AgentRouterService {
 
   async previewCodexRoute(
     configPath: string,
-    authPath: string,
+    _authPath: string,
     request: PreviewCodexRouteRequest
   ): Promise<CodexApplyPreview> {
     const normalizedPath = resolve(configPath)
-    const normalizedAuthPath = resolve(authPath)
-    const [snapshot, authSnapshot] = await Promise.all([
-      this.transaction.readSnapshot(normalizedPath, { allowMissing: true }),
-      this.transaction.readSnapshot(normalizedAuthPath, { allowMissing: true })
-    ])
+    const snapshot = await this.transaction.readSnapshot(normalizedPath, { allowMissing: true })
     if (snapshot.revision !== request.expectedRevision)
       throw new AgentRouterError('REVISION_CONFLICT', 'Target changed')
     const library = await this.listCodexProfiles(request.accountId)
     const profile = library.profiles.find(({ id }) => id === request.profileId)
     if (!profile) throw new AgentRouterError('INVALID_REQUEST', 'Codex route profile does not exist')
     const currentToml = this.codexAdapter.parseConfigToml(snapshot.content)
-    const currentAuth = this.codexAdapter.parseAuthJson(authSnapshot.content)
     const credential = await this.credentialSnapshots
       .resolve(request.accountId, 'codex', profile.credentialId)
       .catch(() => {
         throw new AgentRouterError('CREDENTIAL_UNAVAILABLE', 'Codex credential is unavailable')
       })
     const merged = this.codexAdapter.buildManagedPlan(currentToml, profile, credential, request.apiUrl)
-    const entries = this.codexAdapter.createPreview(currentToml, currentAuth, profile, credential, request.apiUrl)
+    const entries = this.codexAdapter.createPreview(currentToml, profile, credential, request.apiUrl)
     const counts = this.countCodexChanges(entries)
     const pending: PendingAgentRouterApply = {
       accountId: request.accountId,
       targetId: 'codex',
       configPath: normalizedPath,
       serializedContent: this.codexAdapter.serializeConfigToml(merged.configToml),
-      authPath: normalizedAuthPath,
-      serializedAuthContent: this.codexAdapter.serializeAuthJson(merged.authJson),
-      expectedAuthRevision: authSnapshot.revision,
       counts,
       allowMissing: true,
-      verify: (content, authContent) =>
-        this.codexAdapter.verify(content, authContent ?? '', merged.configToml, merged.authJson),
+      verify: (content) => this.codexAdapter.verify(content, merged.configToml),
       afterApply: () =>
         this.codexProfiles.save(request.accountId, {
           ...library,

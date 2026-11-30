@@ -465,6 +465,13 @@ export enum IpcChannel {
   OpenClaw_PerformUpdate = 'openclaw:perform-update',
 
   // Agent Router
+  AgentRouter_ListClaudeDesktopProfiles = 'agent-router:list-claude-desktop-profiles',
+  AgentRouter_SaveClaudeDesktopProfile = 'agent-router:save-claude-desktop-profile',
+  AgentRouter_DeleteClaudeDesktopProfile = 'agent-router:delete-claude-desktop-profile',
+  AgentRouter_InspectClaudeDesktop = 'agent-router:inspect-claude-desktop',
+  AgentRouter_ApplyClaudeDesktop = 'agent-router:apply-claude-desktop',
+  AgentRouter_RestoreClaudeDesktopOfficial = 'agent-router:restore-claude-desktop-official',
+  AgentRouter_RestoreClaudeDesktopBackup = 'agent-router:restore-claude-desktop-backup',
   AgentRouter_InspectTarget = 'agent-router:inspect-target',
   AgentRouter_IdentifyConfig = 'agent-router:identify-config',
   AgentRouter_SelectConfig = 'agent-router:select-config',

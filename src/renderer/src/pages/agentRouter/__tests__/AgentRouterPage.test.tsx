@@ -111,7 +111,38 @@ vi.mock('../hooks/useCodexRouter', () => ({
   useCodexRouter: () => codex
 }))
 
+vi.mock('../hooks/useClaudeDesktopRouter', () => ({
+  useClaudeDesktopRouter: () => ({
+    library: { version: 1, profiles: [] },
+    saveDraft: vi.fn(),
+    removeProfile: vi.fn(),
+    status: {
+      supported: true,
+      revision: 'desktop-revision',
+      installed: true,
+      configured: false,
+      configPath: '/mock/Claude-3p/configLibrary/aionly.json',
+      mode: 'official',
+      models: [],
+      backups: []
+    },
+    busy: false,
+    refreshing: false,
+    failed: false,
+    refresh: vi.fn(),
+    apply: vi.fn(),
+    restoreOfficial: vi.fn(),
+    restoreBackup: vi.fn()
+  })
+}))
+
 describe('AgentRouterPage', () => {
+  it('shows installed Claude Desktop as recognized even without configuration', () => {
+    render(<AgentRouterPage />)
+    const entry = screen.getByRole('button', { name: /agentRouter.claudeDesktop.title/ })
+    expect(within(entry).getByText('agentRouter.detected')).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     const getComputedStyle = window.getComputedStyle.bind(window)
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => getComputedStyle(element))
@@ -119,6 +150,20 @@ describe('AgentRouterPage', () => {
       configurable: true,
       value: vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn() })
     })
+  })
+
+  it('opens the independent Claude Desktop direct-routing panel', async () => {
+    render(<AgentRouterPage />)
+    const targets = screen.getByTestId('agent-router-targets').querySelectorAll('button[aria-pressed]')
+    expect(targets[targets.length - 1]).toHaveTextContent('agentRouter.claudeDesktop.title')
+    fireEvent.click(screen.getByRole('button', { name: /agentRouter.claudeDesktop.title/ }))
+    expect(screen.getByTestId('claude-desktop-target-page')).toBeInTheDocument()
+    expect(screen.getByTestId('claude-desktop-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'agentRouter.claudeDesktop.apply' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'agentRouter.claudeDesktop.newProfile' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'agentRouter.claudeDesktop.newProfile' }))
+    expect(await screen.findByTestId('claude-desktop-route-form')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'agentRouter.codex.newProfile' })).not.toBeInTheDocument()
   })
 
   it('separates Agent routes and global configuration into tabs', () => {
@@ -136,7 +181,7 @@ describe('AgentRouterPage', () => {
     expect(screen.getByTestId('agent-router-targets')).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByTestId('workbuddy-target-page')).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByTestId('routes-panel')).toHaveStyle({ overflow: 'auto' })
-    expect(screen.getByText('agentRouter.detected')).toBeInTheDocument()
+    expect(screen.getAllByText('agentRouter.detected')).toHaveLength(2)
     expect(screen.queryByText('agentRouter.routeCount')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'agentRouter.apply' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('global-template-page')).not.toBeInTheDocument()

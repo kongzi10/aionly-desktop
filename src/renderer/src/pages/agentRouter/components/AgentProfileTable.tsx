@@ -135,14 +135,14 @@ export const AgentProfileTable = <T extends AgentProfileRow>({
 
 const maskCredential = (value: string) => (value.length > 8 ? `${value.slice(0, 4)}••••${value.slice(-4)}` : '••••••••')
 
-const Rows = styled.div`
+export const Rows = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 1px 0 2px;
 `
 
-const Row = styled.div<{ $active: boolean }>`
+export const Row = styled.div<{ $active: boolean }>`
   display: flex;
   align-items: center;
   gap: 12px;
@@ -169,7 +169,7 @@ const Row = styled.div<{ $active: boolean }>`
   }
 `
 
-const Identity = styled.div`
+export const Identity = styled.div`
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -177,7 +177,7 @@ const Identity = styled.div`
   min-width: 0;
 `
 
-const NameLine = styled.div`
+export const NameLine = styled.div`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -194,7 +194,7 @@ const NameLine = styled.div`
   }
 `
 
-const CredentialLine = styled.div`
+export const CredentialLine = styled.div`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -220,7 +220,7 @@ const MutedText = styled.span`
   text-overflow: ellipsis;
 `
 
-const ActiveChip = styled.span`
+export const ActiveChip = styled.span`
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -257,14 +257,14 @@ const AccessChip = styled.span<{ $mode: 'api' | 'tokenPlan' }>`
   }
 `
 
-const RowActions = styled.div`
+export const RowActions = styled.div`
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 4px;
 `
 
-const IconKey = styled.button<{ $danger?: boolean }>`
+export const IconKey = styled.button<{ $danger?: boolean }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -296,7 +296,7 @@ const IconKey = styled.button<{ $danger?: boolean }>`
   }
 `
 
-const EmptyBox = styled.div`
+export const EmptyBox = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;

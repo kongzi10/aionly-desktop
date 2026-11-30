@@ -24,6 +24,7 @@ import type {
   AgentRouteModel,
   AgentRouteRef,
   AgentRouterTargetId,
+  ApplyClaudeDesktopProfileRequest,
   CreateAgentRouteRequest,
   CreateAgentRouteTemplateRequest,
   DeleteClaudeCodeProfileRequest,
@@ -32,12 +33,13 @@ import type {
   PreviewClaudeCodeRouteRequest,
   PreviewCodexRouteRequest,
   SaveClaudeCodeProfileRequest,
+  SaveClaudeDesktopProfileRequest,
   SaveCodexProfileRequest,
   UpdateAgentRouteRequest,
   WorkBuddyEdition
 } from '@shared/agentRouter'
 import type { UpgradeChannel } from '@shared/config/constant'
-import { HOME_APP_DIR, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@shared/config/constant'
+import { APP_API_HOST, HOME_APP_DIR, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@shared/config/constant'
 import type { LocalTransferConnectPayload } from '@shared/config/types'
 import { IpcChannel } from '@shared/IpcChannel'
 import { extractPdfText } from '@shared/utils/pdf'
@@ -56,6 +58,8 @@ import type { ProxyConfig } from 'electron'
 import { BrowserWindow, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron'
 
 import { AgentRouterService } from './services/agentRouter'
+import { ClaudeDesktopProfiles } from './services/agentRouter/ClaudeDesktopProfiles'
+import { claudeDesktopConfigRoot, ClaudeDesktopService } from './services/agentRouter/ClaudeDesktopService'
 import { ProfileConfigPaths } from './services/agentRouter/ProfileConfigPaths'
 import { detectTargetInstallation } from './services/agentRouter/TargetInstallation'
 import { getTargetDetector } from './services/agentRouter/TargetRegistry'
@@ -141,6 +145,48 @@ const memoryService = MemoryService.getInstance()
 const dxtService = new DxtService()
 
 export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) {
+  // Client files are device-wide; draft libraries and credentials belong to an account.
+  const claudeDesktop = new ClaudeDesktopService({
+    configRoot: claudeDesktopConfigRoot(),
+    backupRoot: path.join(app.getPath('userData'), 'agent-router', 'claude-desktop-backups')
+  })
+  let desktopProfileId: string | undefined
+  let desktopProfiles: ClaudeDesktopProfiles
+  const getDesktopProfiles = () => {
+    const profile = getUserProfileService().getActiveProfile()
+    if (!profile) throw new Error('Profile is not active')
+    if (!desktopProfiles || desktopProfileId !== profile.id) {
+      desktopProfiles = new ClaudeDesktopProfiles(getDataPath('agent-router'))
+      desktopProfileId = profile.id
+    }
+    return desktopProfiles
+  }
+  ipcMain.handle(IpcChannel.AgentRouter_ListClaudeDesktopProfiles, (_, accountId: string) =>
+    getDesktopProfiles().list(accountId)
+  )
+  ipcMain.handle(
+    IpcChannel.AgentRouter_SaveClaudeDesktopProfile,
+    (_, accountId: string, request: SaveClaudeDesktopProfileRequest) => getDesktopProfiles().save(accountId, request)
+  )
+  ipcMain.handle(IpcChannel.AgentRouter_DeleteClaudeDesktopProfile, (_, accountId: string, profileId: string) =>
+    getDesktopProfiles().remove(accountId, profileId)
+  )
+  ipcMain.handle(IpcChannel.AgentRouter_InspectClaudeDesktop, () => claudeDesktop.inspect())
+  ipcMain.handle(IpcChannel.AgentRouter_ApplyClaudeDesktop, (_, request: ApplyClaudeDesktopProfileRequest) =>
+    getDesktopProfiles().apply(
+      request.accountId,
+      request.profileId,
+      request.expectedRevision,
+      claudeDesktop,
+      APP_API_HOST
+    )
+  )
+  ipcMain.handle(IpcChannel.AgentRouter_RestoreClaudeDesktopOfficial, (_, revision: string) =>
+    claudeDesktop.restoreOfficial(revision)
+  )
+  ipcMain.handle(IpcChannel.AgentRouter_RestoreClaudeDesktopBackup, (_, id: string, revision: string) =>
+    claudeDesktop.restoreBackup(id, revision)
+  )
   let agentRouterProfileId: string | null = null
   let agentRouter: AgentRouterService | null = null
   const getAgentRouter = (): AgentRouterService => {

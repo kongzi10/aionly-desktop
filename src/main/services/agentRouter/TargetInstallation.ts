@@ -6,9 +6,23 @@ import { join } from 'node:path'
 import { isMac, isWin } from '@main/constant'
 import { executeCommand, findExecutableInEnv } from '@main/utils/process'
 
-type ProfileTargetId = 'codex' | 'claude-code'
+type ProfileTargetId = 'codex' | 'claude-code' | 'claude-desktop'
 
 const CODEX_BUNDLE_IDS = ['com.openai.codex', 'com.openai.codex.beta']
+
+async function codexWindowsAppInstalled(): Promise<boolean> {
+  const packages = await executeCommand(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      'Get-AppxPackage -Name OpenAI.Codex | Select-Object -ExpandProperty Name'
+    ],
+    { capture: true, timeout: 5000 }
+  ).catch(() => '')
+  return packages.split(/\r?\n/).some((name) => name.trim() === 'OpenAI.Codex')
+}
 
 async function codexAppInstalled(): Promise<boolean> {
   const folders = ['/Applications', join(homedir(), 'Applications')]
@@ -54,6 +68,30 @@ async function codexAppInstalled(): Promise<boolean> {
 }
 
 export async function detectTargetInstallation(targetId: ProfileTargetId): Promise<boolean> {
+  if (targetId === 'claude-desktop') {
+    if (isWin) {
+      const query = async (command: string) =>
+        executeCommand('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+          capture: true,
+          timeout: 5000
+        }).catch(() => '')
+      const packages = await query('Get-AppxPackage -Name Claude | Select-Object -ExpandProperty Name')
+      if (packages.split(/\r?\n/).some((name) => name.trim() === 'Claude')) return true
+      const apps = await query('Get-StartApps | Select-Object -ExpandProperty AppID')
+      return apps.split(/\r?\n/).some((id) => id.trim() === 'Claude_pzs8sxrjxfjjc!Claude')
+    }
+    if (isMac) {
+      for (const folder of ['/Applications', join(homedir(), 'Applications')]) {
+        const id = await executeCommand(
+          '/usr/bin/plutil',
+          ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', join(folder, 'Claude.app', 'Contents', 'Info.plist')],
+          { capture: true, timeout: 5000 }
+        ).catch(() => '')
+        if (id.trim() === 'com.anthropic.claudefordesktop') return true
+      }
+    }
+    return false
+  }
   const command = targetId === 'codex' ? 'codex' : 'claude'
   let executable = await findExecutableInEnv(command)
   if (!executable) {
@@ -71,5 +109,7 @@ export async function detectTargetInstallation(targetId: ProfileTargetId): Promi
       targetId === 'codex' ? /^codex-cli\s+\d+\.\d+\.\d+\b/m : /^\d+\.\d+\.\d+(?:[-+][^\s]+)?\s+\(Claude Code\)/m
     if (expected.test(version.trim())) return true
   }
-  return targetId === 'codex' && isMac ? codexAppInstalled() : false
+  if (targetId !== 'codex') return false
+  if (isWin) return codexWindowsAppInstalled()
+  return isMac ? codexAppInstalled() : false
 }

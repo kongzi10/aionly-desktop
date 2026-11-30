@@ -198,7 +198,7 @@ export type CodexManagedField =
   | 'base_url'
   | 'wire_api'
   | 'requires_openai_auth'
-  | 'OPENAI_API_KEY'
+  | 'experimental_bearer_token'
 
 export interface CodexRoutePreviewEntry {
   field: CodexManagedField

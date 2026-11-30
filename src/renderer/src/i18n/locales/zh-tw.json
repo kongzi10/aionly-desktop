@@ -737,6 +737,36 @@
       "saveFailed": "[to be translated]:Could not save the profile",
       "selectCredential": "[to be translated]:Select the shared credential"
     },
+    "claudeDesktop": {
+      "apply": "套用至 Claude Desktop",
+      "configure": "設定方案",
+      "confirmBackup": "從最近一次備份恢復四份設定檔案？",
+      "confirmOfficial": "將 Claude Desktop 切回官方帳號登入模式？",
+      "confirmRemove": "確認移除此 Claude Desktop 方案？",
+      "credential": "API 金鑰或 TokenPlan",
+      "description": "將 Claude Desktop 直連到 AiOnly，保留其他已存設定和官方登入檔案。",
+      "direct": "直連模式",
+      "inspectFailed": "無法讀取設定，請修復檔案或恢復最近備份後重新整理。",
+      "loading": "正在讀取設定",
+      "localConfiguration": "本機已有設定",
+      "mode": {
+        "aionly": "已設定 AiOnly 直連",
+        "official": "已設定官方模式",
+        "other": "目前已啟用其他第三方設定"
+      },
+      "models": "Claude 模型",
+      "modelsHint": "直連僅支援原生 Claude Sonnet、Opus、Haiku 和 Fable 模型 ID，其他模型需要映射代理。首個所選模型為預設模型。",
+      "newProfile": "新增方案",
+      "notConfigured": "尚未設定",
+      "restartHint": "套用後請完全結束並重新開啟 Claude Desktop。組織原則可能覆蓋本機設定。",
+      "restoreBackup": "恢復最近備份",
+      "restoreOfficial": "恢復官方模式",
+      "revisionConflict": "設定已發生變更，已重新整理最新狀態。請確認後重新套用。",
+      "selectCredential": "選擇憑證",
+      "selectModels": "選擇 Claude 模型",
+      "title": "Claude Desktop",
+      "unsupported": "目前平台不支援此功能。"
+    },
     "codex": {
       "accessMode": "接入方式",
       "confirmRemoveProfile": "[to be translated]:Remove the selected Codex profile from AiOnly? This will not change the local configuration.",

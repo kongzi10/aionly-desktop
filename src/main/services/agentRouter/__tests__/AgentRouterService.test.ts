@@ -830,7 +830,8 @@ describe('AgentRouterService Codex routes', () => {
       expectedRevision: preview.expectedRevision
     })
     expect(await readFile(selectedConfig, 'utf8')).toContain('gpt-5-codex')
-    expect(JSON.parse(await readFile(selectedAuth, 'utf8')).OPENAI_API_KEY).toBe('prepared-key')
+    await expect(readFile(selectedAuth, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(selectedConfig, 'utf8')).toContain('experimental_bearer_token = "prepared-key"')
     expect(await readFile(configPath, 'utf8')).toBe('')
     expect(await readFile(authPath, 'utf8')).toBe('{}\n')
     expect(await service.inspectCodexTarget(selectedConfig, selectedAuth, 'account-a')).toMatchObject({
@@ -838,6 +839,41 @@ describe('AgentRouterService Codex routes', () => {
       authPath: selectedAuth,
       detectionState: 'detected'
     })
+  })
+
+  it('applies and rolls back routes without changing official login credentials', async () => {
+    const originalAuth = '{ "auth_mode": "chatgpt", "tokens": { "refresh_token": "original-token" } }\n'
+    await writeFile(authPath, originalAuth, 'utf8')
+    const saved = await service.saveCodexProfile('account-a', {
+      name: 'API profile',
+      accessMode: 'api',
+      apiKey: 'route-secret-key',
+      model: 'gpt-5-codex'
+    })
+    const initial = await service.inspectCodexTarget(configPath, authPath, 'account-a')
+    const preview = await service.previewCodexRoute(configPath, authPath, {
+      accountId: 'account-a',
+      profileId: saved.id,
+      expectedRevision: initial.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    expect(JSON.stringify(preview)).not.toContain('route-secret-key')
+    expect(preview.entries).toContainEqual(
+      expect.objectContaining({ field: 'experimental_bearer_token', sensitive: true })
+    )
+    // Codex can refresh its login between preview and apply; routing must leave that update alone.
+    const refreshedAuth = originalAuth.replace('original-token', 'refreshed-token')
+    await writeFile(authPath, refreshedAuth, 'utf8')
+    const applied = await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    expect(await readFile(authPath, 'utf8')).toBe(refreshedAuth)
+    expect(await readFile(configPath, 'utf8')).toContain('experimental_bearer_token = "route-secret-key"')
+    await service.rollback('codex', configPath, applied.backupId, applied.revision)
+    expect(await readFile(authPath, 'utf8')).toBe(refreshedAuth)
+    expect(await readFile(configPath, 'utf8')).toBe('')
   })
 
   it('deleting the active profile leaves Codex configuration files untouched', async () => {

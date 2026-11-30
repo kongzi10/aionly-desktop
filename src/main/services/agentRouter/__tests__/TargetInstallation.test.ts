@@ -8,6 +8,7 @@ import { detectTargetInstallation } from '../TargetInstallation'
 
 const mocks = vi.hoisted(() => ({
   mac: false,
+  win: false,
   find: vi.fn(),
   execute: vi.fn(),
   access: vi.fn(),
@@ -19,7 +20,9 @@ vi.mock('@main/constant', () => ({
   get isMac() {
     return mocks.mac
   },
-  isWin: false
+  get isWin() {
+    return mocks.win
+  }
 }))
 vi.mock('@main/utils/process', () => ({ findExecutableInEnv: mocks.find, executeCommand: mocks.execute }))
 vi.mock('node:fs/promises', () => ({ access: mocks.access, readdir: mocks.readdir, stat: mocks.stat }))
@@ -29,6 +32,7 @@ describe('profile target installation', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.mac = false
+    mocks.win = false
     mocks.find.mockResolvedValue(null)
     mocks.access.mockRejectedValue(new Error('not found'))
     mocks.readdir.mockResolvedValue([])
@@ -75,6 +79,71 @@ describe('profile target installation', () => {
     mocks.find.mockResolvedValue('/tools/agent')
     mocks.execute.mockRejectedValue(new Error('Command timed out'))
     expect(await detectTargetInstallation('claude-code')).toBe(false)
+  })
+
+  it('recognizes Windows Claude Desktop through its registered app identity without config or CLI', async () => {
+    mocks.win = true
+    mocks.execute.mockImplementation(async (_command: string, args: string[]) =>
+      args.at(-1)?.includes('Get-StartApps') ? 'Claude_pzs8sxrjxfjjc!Claude\r\n' : ''
+    )
+    expect(await detectTargetInstallation('claude-desktop')).toBe(true)
+    expect(mocks.find).not.toHaveBeenCalled()
+  })
+
+  it.each(['', 'ClaudeCode', 'Other.Claude', 'Claude_pzs8sxrjxfjjc!Other'])(
+    'rejects unrelated Claude Desktop installation evidence %j',
+    async (output) => {
+      mocks.win = true
+      mocks.execute.mockResolvedValue(output)
+      expect(await detectTargetInstallation('claude-desktop')).toBe(false)
+    }
+  )
+
+  it('recognizes the Windows Claude package', async () => {
+    mocks.win = true
+    mocks.execute.mockResolvedValue('Claude\r\n')
+    expect(await detectTargetInstallation('claude-desktop')).toBe(true)
+  })
+
+  it('recognizes the Windows Codex desktop package without a CLI', async () => {
+    mocks.win = true
+    mocks.execute.mockResolvedValue('OpenAI.Codex\r\n')
+    expect(await detectTargetInstallation('codex')).toBe(true)
+    expect(mocks.execute).toHaveBeenCalledWith(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        'Get-AppxPackage -Name OpenAI.Codex | Select-Object -ExpandProperty Name'
+      ],
+      { capture: true, timeout: 5000 }
+    )
+  })
+
+  it.each(['', 'OpenAI.CodexPrimaryRuntime.v26-1123-915-0', 'Other.Codex'])(
+    'rejects missing or unrelated Windows packages %j',
+    async (output) => {
+      mocks.win = true
+      mocks.execute.mockResolvedValue(output)
+      expect(await detectTargetInstallation('codex')).toBe(false)
+    }
+  )
+
+  it('returns false when the Windows package query fails', async () => {
+    mocks.win = true
+    mocks.execute.mockRejectedValue(new Error('Command timed out'))
+    expect(await detectTargetInstallation('codex')).toBe(false)
+  })
+
+  it('does not query Windows packages for Claude Code or a working Codex CLI', async () => {
+    mocks.win = true
+    expect(await detectTargetInstallation('claude-code')).toBe(false)
+    expect(mocks.execute).not.toHaveBeenCalled()
+    mocks.find.mockResolvedValue('/tools/codex.exe')
+    mocks.execute.mockResolvedValue('codex-cli 0.162.1')
+    expect(await detectTargetInstallation('codex')).toBe(true)
+    expect(mocks.execute).toHaveBeenCalledTimes(1)
   })
 
   it('recognizes a Codex macOS bundle found through Spotlight', async () => {
