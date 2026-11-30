@@ -148,30 +148,31 @@ export const EmailLogin = ({ ref, ...props }: EmailLoginProps) => {
     handleSendCode()
   }
 
-  // 发送验证码---真正走接口的地方
+  // 发送验证码---真正走接口的地方（滑块通过后由父组件调用）
   const sendCode = (verifyParams: any) => {
-    setDisabled(true)
-    setCodeBtnText(i18n.t('login.email_login.send_code') + '(60)')
-    disCount(60)
-    handleEmailCaptchaAndTokenApi(verifyParams)
+    handleEmailCaptchaAndTokenApi(verifyParams).then()
   }
 
-  // 校验邮箱接口
+  // 校验邮箱接口：携带本次滑块的 tokenValidate（服务端强制校验且一次性消费），成功后才启动倒计时
   async function handleEmailCaptchaAndTokenApi(verifyParams: any) {
+    // 实时从表单取值：emailForm.email 经 onValuesChange 异步写入 state，刚输完就点发码时可能还是空串
+    const email = form.getFieldValue('email')
     setEmailForm({
       ...emailForm,
+      email,
       code: verifyParams.captchaVerification
     })
     try {
       await emailCaptchaApi({
-        email: emailForm.email,
+        email,
+        tokenValidate: verifyParams.tokenValidate,
         loginUrl: window.location.href
       })
+      setDisabled(true)
+      setCodeBtnText(i18n.t('login.email_login.send_code') + '(60)')
+      disCount(60)
     } catch (e: any) {
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = null
-      setDisabled(false)
-      setCodeBtnText(i18n.t('login.email_login.send_code'))
+      logger.error('邮箱验证码发送失败', e)
       throw new Error(e)
     }
   }

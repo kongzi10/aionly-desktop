@@ -1,9 +1,12 @@
+import { loggerService } from '@logger'
 import { passwordCodeApi, validateSmsCodeApi } from '@renderer/api/login'
 import i18n from '@renderer/i18n'
 import { LoginSceneType, useLoginContext } from '@renderer/pages/login/contexts/LoginContext'
 import { Button, Flex, Form, type FormProps, Input, message } from 'antd'
 import React, { useImperativeHandle, useRef, useState } from 'react'
 import styled from 'styled-components'
+
+const logger = loggerService.withContext('ForgotPasswordPhoneForm')
 
 interface Props {
   changeStep?: (step: number, data?: any) => void
@@ -109,18 +112,13 @@ const PhoneForm: React.FC<Props> = ({ changeStep, verifyRef, ref }) => {
     verifyRef?.current?.show()
   }
 
-  // 手机号码校验接口
-  const fetchPasswordCodeApi = async () => {
+  // 手机号码校验接口：携带本次滑块的 tokenValidate（服务端强制校验且一次性消费）
+  const fetchPasswordCodeApi = async (tokenValidate?: string) => {
     try {
-      //添加滑块验证token
-      const tokenValidate = localStorage.getItem('tokenValidate')
       const phonenumber = form.getFieldValue('phonenumber')
       await passwordCodeApi({ phonenumber, tokenValidate })
     } catch (e: any) {
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = null
-      setDisabled(false)
-      setCodeBtnText(i18n.t('login.sms_login.send_code'))
+      logger.error('PhoneForm passwordCodeApi error', e)
       throw new Error(e)
     }
   }
@@ -131,10 +129,10 @@ const PhoneForm: React.FC<Props> = ({ changeStep, verifyRef, ref }) => {
    */
   const sendCode = async (params: any) => {
     verifyCode.current = params.captchaVerification
+    await fetchPasswordCodeApi(params.tokenValidate)
     setDisabled(true)
     setCodeBtnText(i18n.t('login.send_code') + '(60)')
     disCount(60)
-    await fetchPasswordCodeApi()
   }
 
   /** 暴露给父组件 **/

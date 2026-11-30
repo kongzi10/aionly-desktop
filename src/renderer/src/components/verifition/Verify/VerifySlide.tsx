@@ -148,6 +148,9 @@ const VerifySlide = ({ ref, ...props }: VerifySlideProps & { ref?: React.RefObje
       }
       reqCheck(data).then((res: any) => {
         if (res.repCode === '0000') {
+          // 本次校验票据：发码接口（短信 / 邮箱）服务端强制校验且一次性消费，
+          // 必须随 onSuccess 回调交给调用方，由调用方随发码请求提交。
+          const tokenValidate = res.repData.token
           res.repData.token && localStorage.setItem('tokenValidate', res.repData.token)
           setMoveBlockBackgroundColor('#5cb85c')
           setLeftBarBorderColor('#5cb85c')
@@ -167,7 +170,7 @@ const VerifySlide = ({ ref, ...props }: VerifySlideProps & { ref?: React.RefObje
             : backToken + '---' + JSON.stringify({ x: moveLeftDistance, y: 5.0 })
           setTimeout(() => {
             setTipWords('')
-            onSuccess?.({ captchaVerification })
+            onSuccess?.({ captchaVerification, tokenValidate })
           }, 1000)
         } else {
           setMoveBlockBackgroundColor('#d9534f')

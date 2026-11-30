@@ -150,37 +150,37 @@ export const SMSLogin = ({ ref, ...props }: LoginFormProps) => {
     handleSendCode()
   }
 
-  // 发送验证码---真正走接口的地方
+  // 发送验证码---真正走接口的地方（滑块通过后由父组件调用）
   const sendCode = (verifyParams: any) => {
-    setDisabled(true)
-    setCodeBtnText(i18n.t('login.sms_login.send_code') + '(60)')
-    disCount(60)
-    handleSmsCaptchaAndTokenApi(verifyParams)
+    handleSmsCaptchaAndTokenApi(verifyParams).then()
   }
 
-  // 校验手机验证码
+  // 校验手机验证码：携带本次滑块的 tokenValidate（服务端强制校验且一次性消费），成功后才启动倒计时
   async function handleSmsCaptchaAndTokenApi(verifyParams: any) {
+    // 实时从表单取值：codeForm.phonenumber 经 onValuesChange 异步写入 state，刚输完就点发码时可能还是空串
+    const phonenumber = form.getFieldValue('phonenumber')
     // 更新验证码参数
     setCodeForm({
       ...codeForm,
+      phonenumber,
       code: verifyParams.captchaVerification
     })
     try {
-      //添加滑块验证token
-      const tokenValidate = localStorage.getItem('tokenValidate')
       //若为邀请账号，则后台验证是否输入的为邀请人账号
       const inviteAccountId = codeForm.inviteAccountId
       await smsCaptchaAndTokenApi({
-        phonenumber: codeForm.phonenumber,
-        tokenValidate,
+        phonenumber,
+        // 从本次滑块回调取 token，不再读 localStorage：那里残留的是上一次滑块的 token，
+        // 失败后不重新滑块再点会报「已失效」，且无法保证与本次请求一一对应
+        tokenValidate: verifyParams.tokenValidate,
         inviteAccountId,
         loginUrl: window.location.href
       })
+      setDisabled(true)
+      setCodeBtnText(i18n.t('login.sms_login.send_code') + '(60)')
+      disCount(60)
     } catch (e: any) {
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = null
-      setDisabled(false)
-      setCodeBtnText(i18n.t('login.sms_login.send_code'))
+      logger.error('短信验证码发送失败', e)
       throw new Error(e)
     }
   }

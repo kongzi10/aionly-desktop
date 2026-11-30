@@ -1,9 +1,12 @@
+import { loggerService } from '@logger'
 import { emailCaptchaApi, validateSmsCodeApi } from '@renderer/api/login'
 import i18n from '@renderer/i18n'
 import { LoginSceneType, useLoginContext } from '@renderer/pages/login/contexts/LoginContext'
 import { Button, Flex, Form, type FormProps, Input, message } from 'antd'
 import React, { useImperativeHandle, useRef, useState } from 'react'
 import styled from 'styled-components'
+
+const logger = loggerService.withContext('ForgotPasswordEmailForm')
 
 interface Props {
   changeStep?: (step: number, data?: any) => void
@@ -107,16 +110,14 @@ const EmailForm: React.FC<Props> = ({ changeStep, ref, verifyRef }) => {
     verifyRef?.current?.show()
   }
 
-  // 邮箱校验接口
-  const fetchEmailCaptchaApi = async () => {
+  // 邮箱校验接口：携带本次滑块的 tokenValidate（服务端强制校验且一次性消费），成功后才启动倒计时
+  const fetchEmailCaptchaApi = async (tokenValidate?: string) => {
     try {
+      // 实时从表单取值，避免 onValuesChange 尚未同步到 state
       const email = form.getFieldValue('email')
-      await emailCaptchaApi({ email })
+      await emailCaptchaApi({ email, tokenValidate })
     } catch (e: any) {
-      if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = null
-      setDisabled(false)
-      setCodeBtnText(i18n.t('login.send_code'))
+      logger.error('EmailForm emailCaptchaApi error', e)
       throw new Error(e)
     }
   }
@@ -127,10 +128,10 @@ const EmailForm: React.FC<Props> = ({ changeStep, ref, verifyRef }) => {
    */
   const sendCode = async (params: any) => {
     verifyCode.current = params.captchaVerification
+    await fetchEmailCaptchaApi(params.tokenValidate)
     setDisabled(true)
     setCodeBtnText(i18n.t('login.send_code') + '(60)')
     disCount(60)
-    await fetchEmailCaptchaApi()
   }
 
   /** 暴露给父组件 **/

@@ -152,35 +152,22 @@ const EmailBind: React.FC<Props> = ({ ref, verifyRef, onSuccess, onFormChange, o
     }, 1000)
   }
 
-  // 检查校验接口
-  const handleCheck = async () => {
+  // 检查校验接口：携带本次滑块的 tokenValidate（服务端强制校验且一次性消费），成功后才启动倒计时
+  const handleCheck = async (tokenValidate?: string) => {
     const email = form.getFieldValue('email')
 
-    // 检查手机号是否已绑定
+    // 检查邮箱是否已绑定
     const res = await checkBindTargetExists({ email })
     if (res.code === 200 && res.data === true) {
       window.toast.error(i18n.t('login.sub_account.bind_phone_email.email.duplicate_email_message'))
       return
     }
 
-    // 启动倒计时
-    setDisabled(true)
-    setCodeBtnText(codeText + '(60)')
-    disCount(60)
-
     try {
       // 邮箱发送验证码
-      await emailCaptchaApi({ email })
+      await emailCaptchaApi({ email, tokenValidate })
     } catch (error: any) {
-      logger.error('EmailBind smsCaptchaAndTokenApi error', error)
-
-      // 清除定时器并重置状态
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      setDisabled(false)
-      setCodeBtnText(codeText)
+      logger.error('EmailBind emailCaptchaApi error', error)
 
       // 显示错误提示
       window.toast.error(i18n.t('login.sub_account.bind_phone_email.email.fail'))
@@ -188,16 +175,19 @@ const EmailBind: React.FC<Props> = ({ ref, verifyRef, onSuccess, onFormChange, o
       // 向上抛出原始错误
       throw error
     }
+
+    setDisabled(true)
+    setCodeBtnText(codeText + '(60)')
+    disCount(60)
   }
 
   // 发送验证码---真正走接口的地方
   const sendCode = (verifyParams: any) => {
-    logger.info('发送验证码', verifyParams)
     loginForm.current = {
       ...loginForm.current,
       code: verifyParams.captchaVerification
     }
-    handleCheck().then()
+    handleCheck(verifyParams.tokenValidate).then()
   }
 
   // 触发滑块验证码（供父组件调用）

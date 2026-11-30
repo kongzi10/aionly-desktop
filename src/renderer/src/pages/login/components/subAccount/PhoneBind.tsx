@@ -154,8 +154,8 @@ const PhoneBind: React.FC<Props> = ({ ref, verifyRef, onSuccess, onFormChange, o
     }, 1000)
   }
 
-  // 检查校验接口
-  const handleCheck = async () => {
+  // 检查校验接口：携带本次滑块的 tokenValidate（服务端强制校验且一次性消费），成功后才启动倒计时
+  const handleCheck = async (tokenValidate?: string) => {
     const phoneNumber = form.getFieldValue('phonenumber')
 
     // 检查手机号是否已绑定
@@ -165,25 +165,11 @@ const PhoneBind: React.FC<Props> = ({ ref, verifyRef, onSuccess, onFormChange, o
       return
     }
 
-    // 启动倒计时
-    setDisabled(true)
-    setCodeBtnText(codeText + '(60)')
-    disCount(60)
-
     try {
-      // 添加滑块验证token
-      const tokenValidate = localStorage.getItem('tokenValidate')
+      // 短信发送验证码
       await smsCaptchaAndTokenApi({ phonenumber: phoneNumber, tokenValidate })
     } catch (error: any) {
       logger.error('PhoneBind smsCaptchaAndTokenApi error', error)
-
-      // 清除定时器并重置状态
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      setDisabled(false)
-      setCodeBtnText(codeText)
 
       // 显示错误提示
       window.toast.error(i18n.t('login.sub_account.bind_phone_email.phone.fail'))
@@ -191,16 +177,19 @@ const PhoneBind: React.FC<Props> = ({ ref, verifyRef, onSuccess, onFormChange, o
       // 向上抛出原始错误
       throw error
     }
+
+    setDisabled(true)
+    setCodeBtnText(codeText + '(60)')
+    disCount(60)
   }
 
   // 发送验证码---真正走接口的地方
   const sendCode = (verifyParams: any) => {
-    logger.info('发送验证码', verifyParams)
     loginForm.current = {
       ...loginForm.current,
       code: verifyParams.captchaVerification
     }
-    handleCheck().then()
+    handleCheck(verifyParams.tokenValidate).then()
   }
 
   // 触发滑块验证码（供父组件调用）
