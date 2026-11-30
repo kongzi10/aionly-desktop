@@ -92,7 +92,7 @@ export const ClaudeDesktopPanel = ({
       </StatusBar>
       <ListArea data-testid="claude-desktop-panel">
         {status?.configured && !activeProfileId ? (
-          <Notice>{t('agentRouter.claudeDesktop.localConfiguration')}</Notice>
+          <LocalNotice>{t('agentRouter.claudeDesktop.localConfiguration')}</LocalNotice>
         ) : null}
         <AgentProfileTable
           testId="claude-desktop-profiles"
@@ -158,6 +158,7 @@ export const ClaudeDesktopPanel = ({
 }
 
 const ListArea = styled.div`display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; overflow: auto;`
+const LocalNotice = styled.span`color: var(--color-text-3); font-size: 12px;`
 const RecoveryActions = styled.div`
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px;
   button:disabled { cursor: not-allowed; opacity: 0.5; }
