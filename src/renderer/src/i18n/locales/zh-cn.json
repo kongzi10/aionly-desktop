@@ -772,6 +772,7 @@
       "confirmRemoveProfile": "确认移除所选 Codex 方案？",
       "credential": "共享凭证",
       "deactivateFailed": "停用方案失败",
+      "defaultModel": "默认模型",
       "editProfile": "编辑方案",
       "model": "模型",
       "modelLoadFailed": "TokenPlan 模型加载失败",

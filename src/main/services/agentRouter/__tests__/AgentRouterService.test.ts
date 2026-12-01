@@ -876,6 +876,45 @@ describe('AgentRouterService Codex routes', () => {
     expect(await readFile(configPath, 'utf8')).toBe('')
   })
 
+  it('saves multiple models and applies the selected default to the catalog', async () => {
+    const profile = await service.saveCodexProfile('account-a', {
+      name: 'Multi',
+      accessMode: 'api',
+      apiKey: 'key',
+      model: 'model-b',
+      models: ['model-a', 'model-b']
+    })
+    expect((await service.listCodexProfiles('account-a')).profiles[0]).toMatchObject({
+      model: 'model-b',
+      models: ['model-a', 'model-b']
+    })
+    const snapshot = await service.inspectCodexTarget(configPath, authPath, 'account-a')
+    const preview = await service.previewCodexRoute(configPath, authPath, {
+      accountId: 'account-a',
+      profileId: profile.id,
+      expectedRevision: snapshot.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    const config = new CodexAdapter().parseConfigToml(await readFile(configPath, 'utf8'))
+    expect(config.model).toBe('model-b')
+    const catalog = JSON.parse(await readFile(String(config.model_catalog_json), 'utf8'))
+    expect(catalog.models.map((item: { slug: string }) => item.slug)).toEqual(['model-a', 'model-b'])
+    await expect(
+      service.saveCodexProfile('account-a', {
+        name: 'Invalid',
+        accessMode: 'api',
+        apiKey: 'key',
+        model: 'other',
+        models: ['model-a']
+      })
+    ).rejects.toThrow()
+  })
+
   it('applies and rolls back routes without changing official login credentials', async () => {
     const originalAuth = '{ "auth_mode": "chatgpt", "tokens": { "refresh_token": "original-token" } }\n'
     await writeFile(authPath, originalAuth, 'utf8')

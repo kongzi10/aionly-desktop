@@ -15,6 +15,7 @@ export interface CodexFormValue {
   name: string
   credential: AgentRouterCredential
   model: string
+  models: string[]
 }
 
 interface Props {
@@ -43,6 +44,9 @@ export const CodexProfileForm = ({
   const [accessMode, setAccessMode] = useState<AgentRouteAccessMode>(profile?.accessMode ?? 'api')
   const [credentialId, setCredentialId] = useState<string>()
   const [model, setModel] = useState(profile?.model)
+  const [selectedModels, setSelectedModels] = useState<string[]>(
+    profile?.models ?? (profile?.model ? [profile.model] : [])
+  )
   const credentials = accessMode === 'api' ? apiCredentials : tokenPlanCredentials
   const credential = credentials.find((item) => item.id === credentialId)
   const tokenPlan = useTokenPlanModels(accessMode === 'tokenPlan' ? credential : undefined)
@@ -53,6 +57,7 @@ export const CodexProfileForm = ({
     setAccessMode(profile?.accessMode ?? 'api')
     setCredentialId(undefined)
     setModel(profile?.model)
+    setSelectedModels(profile?.models ?? (profile?.model ? [profile.model] : []))
   }, [profile])
 
   useEffect(() => {
@@ -64,11 +69,12 @@ export const CodexProfileForm = ({
   }, [credentials, credentialId, profile])
 
   const modelOptions = useMemo(() => models.map((item) => ({ label: item.id, value: item.id })), [models])
-  const complete = Boolean(name.trim() && credential && model)
+  const complete = Boolean(name.trim() && credential && model && selectedModels.includes(model))
   const modelsUnavailable = accessMode === 'tokenPlan' && (tokenPlan.loading || tokenPlan.error)
   const clearRoute = () => {
     setCredentialId(undefined)
     setModel(undefined)
+    setSelectedModels([])
   }
 
   return (
@@ -100,19 +106,26 @@ export const CodexProfileForm = ({
           credentials={credentials}
           onChange={(value) => {
             setCredentialId(value)
-            if (accessMode === 'tokenPlan') setModel(undefined)
+            if (accessMode === 'tokenPlan') {
+              setModel(undefined)
+              setSelectedModels([])
+            }
           }}
           placeholder={profile?.credentialName || t('agentRouter.codex.selectCredential')}
         />
       </Field>
       <Field label={t('agentRouter.modelId')}>
         <Select
-          value={model}
+          mode="multiple"
+          aria-label={t('agentRouter.modelId')}
+          value={selectedModels}
           options={modelOptions}
           getPopupContainer={getModalPopupContainer}
-          onChange={setModel}
+          onChange={(ids: string[]) => {
+            setSelectedModels(ids)
+            if (!model || !ids.includes(model)) setModel(ids[0])
+          }}
           disabled={!credential || modelsUnavailable}
-          allowClear
           showSearch
           suffixIcon={
             <SelectSuffix>
@@ -122,6 +135,16 @@ export const CodexProfileForm = ({
               <DownOutlined aria-hidden="true" />
             </SelectSuffix>
           }
+        />
+      </Field>
+      <Field label={t('agentRouter.codex.defaultModel')}>
+        <Select
+          aria-label={t('agentRouter.codex.defaultModel')}
+          value={model}
+          options={selectedModels.map((id) => ({ value: id, label: id }))}
+          getPopupContainer={getModalPopupContainer}
+          onChange={setModel}
+          disabled={!selectedModels.length || busy}
         />
       </Field>
       {tokenPlan.loading ? <Spin size="small" /> : null}
@@ -145,7 +168,8 @@ export const CodexProfileForm = ({
               profileId: profile?.id,
               name: name.trim(),
               credential,
-              model
+              model,
+              models: selectedModels
             })
           }>
           {t('agentRouter.codex.save')}
@@ -160,7 +184,7 @@ const Panel = styled.div`
   flex-direction: column;
   gap: 10px;
 
-  .ant-select-single {
+  .ant-select {
     height: 32px;
     width: 100%;
   }

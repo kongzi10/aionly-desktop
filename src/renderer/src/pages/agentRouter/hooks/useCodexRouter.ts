@@ -49,7 +49,7 @@ export const useCodexRouter = ({ onError }: { onError?: (error: unknown) => void
     [refresh]
   )
 
-  const saveDraft = async ({ profileId, name, credential, model }: CodexFormValue) => {
+  const saveDraft = async ({ profileId, name, credential, model, models }: CodexFormValue) => {
     setBusy(true)
     try {
       const saved = await window.api.agentRouter.saveCodexProfile(sources.accountId, {
@@ -60,6 +60,7 @@ export const useCodexRouter = ({ onError }: { onError?: (error: unknown) => void
         tokenPlanId: credential.planId,
         apiKey: credential.value,
         model,
+        models,
         reasoningEffort: 'medium'
       })
       setSelectedProfileId(saved.id)

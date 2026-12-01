@@ -772,6 +772,7 @@
       "confirmRemoveProfile": "[to be translated]:Remove the selected Codex profile from AiOnly? This will not change the local configuration.",
       "credential": "共用憑證",
       "deactivateFailed": "停用設定檔失敗",
+      "defaultModel": "預設模型",
       "editProfile": "編輯設定檔",
       "model": "模型",
       "modelLoadFailed": "TokenPlan 模型載入失敗",

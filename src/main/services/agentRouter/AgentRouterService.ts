@@ -91,6 +91,12 @@ export class AgentRouterService {
       !request.name.trim() ||
       !request.model.trim() ||
       !request.apiKey ||
+      (request.models !== undefined &&
+        (!Array.isArray(request.models) ||
+          !request.models.length ||
+          request.models.some((id) => typeof id !== 'string' || !id.trim() || id !== id.trim()) ||
+          new Set(request.models).size !== request.models.length ||
+          !request.models.includes(request.model.trim()))) ||
       (request.accessMode === 'tokenPlan') !== Boolean(request.tokenPlanId)
     ) {
       throw new AgentRouterError('INVALID_REQUEST', 'Invalid Codex route profile')
@@ -109,6 +115,7 @@ export class AgentRouterService {
       accessMode: request.accessMode,
       tokenPlanId: request.tokenPlanId,
       model: request.model.trim(),
+      models: request.models ?? [request.model.trim()],
       reasoningEffort: 'medium',
       managedAt: new Date().toISOString()
     }
@@ -251,37 +258,39 @@ export class AgentRouterService {
         throw new AgentRouterError('INVALID_CONFIG', 'Cannot load the Codex bundled model catalog')
       }
     }
-    const existingModel = catalog.models.find((model) => model.slug === profile.model)
-    if (existingModel) {
-      existingModel.visibility = 'list'
-    } else {
-      catalog.models.push({
-        slug: profile.model,
-        display_name: profile.model,
-        description: profile.model,
-        base_instructions: 'You are Codex, a coding agent working in a shared workspace.',
-        default_reasoning_level: 'medium',
-        supported_reasoning_levels: [
-          { effort: 'low', description: 'Low' },
-          { effort: 'medium', description: 'Medium' },
-          { effort: 'high', description: 'High' }
-        ],
-        shell_type: 'shell_command',
-        visibility: 'list',
-        supported_in_api: true,
-        priority: 1000,
-        supports_reasoning_summaries: false,
-        default_reasoning_summary: 'none',
-        support_verbosity: false,
-        truncation_policy: { mode: 'bytes', limit: 10000 },
-        supports_parallel_tool_calls: false,
-        context_window: 128000,
-        max_context_window: 128000,
-        effective_context_window_percent: 95,
-        experimental_supported_tools: [],
-        input_modalities: ['text'],
-        supports_search_tool: false
-      })
+    for (const selectedModel of profile.models ?? [profile.model]) {
+      const existingModel = catalog.models.find((model) => model.slug === selectedModel)
+      if (existingModel) {
+        existingModel.visibility = 'list'
+      } else {
+        catalog.models.push({
+          slug: selectedModel,
+          display_name: selectedModel,
+          description: selectedModel,
+          base_instructions: 'You are Codex, a coding agent working in a shared workspace.',
+          default_reasoning_level: 'medium',
+          supported_reasoning_levels: [
+            { effort: 'low', description: 'Low' },
+            { effort: 'medium', description: 'Medium' },
+            { effort: 'high', description: 'High' }
+          ],
+          shell_type: 'shell_command',
+          visibility: 'list',
+          supported_in_api: true,
+          priority: 1000,
+          supports_reasoning_summaries: false,
+          default_reasoning_summary: 'none',
+          support_verbosity: false,
+          truncation_policy: { mode: 'bytes', limit: 10000 },
+          supports_parallel_tool_calls: false,
+          context_window: 128000,
+          max_context_window: 128000,
+          effective_context_window_percent: 95,
+          experimental_supported_tools: [],
+          input_modalities: ['text'],
+          supports_search_tool: false
+        })
+      }
     }
     merged.configToml.model_catalog_json = catalogPath
     const catalogSnapshot = await this.transaction.readSnapshot(catalogPath, { allowMissing: true })
@@ -303,9 +312,9 @@ export class AgentRouterService {
         if (this.codexAdapter.parseConfigToml(content).model_catalog_json !== catalogPath)
           throw new Error('Codex model catalog path verification failed')
         if (
-          JSON.parse(catalogContent ?? '{}').models?.some(
-            (model: { slug?: string }) => model.slug === profile.model
-          ) !== true
+          (profile.models ?? [profile.model]).some(
+            (id) => !JSON.parse(catalogContent ?? '{}').models?.some((model: { slug?: string }) => model.slug === id)
+          )
         )
           throw new Error('Codex model catalog verification failed')
       },

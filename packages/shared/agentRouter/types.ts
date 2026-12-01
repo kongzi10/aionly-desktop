@@ -159,6 +159,7 @@ export interface CodexRouteProfile {
   accessMode: AgentRouteAccessMode
   tokenPlanId?: string
   model: string
+  models?: string[]
   reasoningEffort?: CodexReasoningEffort
   managedAt: string
 }
@@ -179,6 +180,7 @@ export interface SaveCodexProfileRequest {
   tokenPlanId?: string
   apiKey: string
   model: string
+  models?: string[]
   reasoningEffort?: CodexReasoningEffort
 }
 

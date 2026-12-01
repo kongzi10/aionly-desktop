@@ -772,6 +772,7 @@
       "confirmRemoveProfile": "Remove the selected Codex profile?",
       "credential": "Shared credential",
       "deactivateFailed": "Could not deactivate the profile",
+      "defaultModel": "Default model",
       "editProfile": "Edit profile",
       "model": "Model",
       "modelLoadFailed": "Could not load models for this TokenPlan",

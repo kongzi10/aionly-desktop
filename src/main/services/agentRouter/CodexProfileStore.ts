@@ -13,6 +13,15 @@ const validateProfile = (profile: CodexRouteProfile): void => {
     !profile.model.trim()
   )
     throw new Error('Invalid Codex route profile')
+  if (
+    profile.models !== undefined &&
+    (!Array.isArray(profile.models) ||
+      !profile.models.length ||
+      profile.models.some((id) => typeof id !== 'string' || !id.trim()) ||
+      new Set(profile.models).size !== profile.models.length ||
+      !profile.models.includes(profile.model))
+  )
+    throw new Error('Invalid Codex profile models')
   if ((profile.accessMode === 'tokenPlan') !== Boolean(profile.tokenPlanId))
     throw new Error('Codex credential mode does not match TokenPlan reference')
 }
