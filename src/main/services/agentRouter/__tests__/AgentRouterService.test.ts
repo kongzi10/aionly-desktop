@@ -803,6 +803,7 @@ describe('AgentRouterService Codex routes', () => {
     await mkdir(join(root, '.codex'), { recursive: true })
     await writeFile(configPath, '', 'utf8')
     await writeFile(authPath, '{}\n', 'utf8')
+    await writeFile(join(root, '.codex', 'models_cache.json'), JSON.stringify({ models: [] }), 'utf8')
     service = new AgentRouterService({ dataRoot: join(root, 'data') })
   })
 
@@ -811,6 +812,8 @@ describe('AgentRouterService Codex routes', () => {
   it('prepares a missing custom Codex home without touching the default configuration', async () => {
     const selectedConfig = join(root, 'custom-home', 'config.toml')
     const selectedAuth = join(root, 'custom-home', 'auth.json')
+    await mkdir(join(root, 'custom-home'), { recursive: true })
+    await writeFile(join(root, 'custom-home', 'models_cache.json'), JSON.stringify({ models: [] }), 'utf8')
     const profile = await service.saveCodexProfile('account-a', {
       name: 'Prepared profile',
       accessMode: 'api',
