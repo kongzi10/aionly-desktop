@@ -8,6 +8,10 @@ import type {
   AgentRouterApplyRequest,
   AgentRouteRef,
   AgentRouterTargetId,
+  ApplyClaudeDesktopProfileRequest,
+  ClaudeDesktopProfile,
+  ClaudeDesktopProfileLibrary,
+  ClaudeDesktopStatus,
   CreateAgentRouteRequest,
   CreateAgentRouteTemplateRequest,
   DeleteClaudeCodeProfileRequest,
@@ -17,6 +21,7 @@ import type {
   PreviewCodexRouteRequest,
   PreviewWorkBuddyRoutesRequest,
   SaveClaudeCodeProfileRequest,
+  SaveClaudeDesktopProfileRequest,
   SaveCodexProfileRequest,
   UpdateAgentRouteRequest,
   WorkBuddyEdition
@@ -204,13 +209,30 @@ const api = {
         : Promise.reject(new Error('Legacy data API is unavailable in embedded content'))
   },
   agentRouter: {
+    inspectClaudeDesktop: (): Promise<ClaudeDesktopStatus> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_InspectClaudeDesktop),
+    listClaudeDesktopProfiles: (accountId: string): Promise<ClaudeDesktopProfileLibrary> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_ListClaudeDesktopProfiles, accountId),
+    saveClaudeDesktopProfile: (
+      accountId: string,
+      request: SaveClaudeDesktopProfileRequest
+    ): Promise<ClaudeDesktopProfile> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_SaveClaudeDesktopProfile, accountId, request),
+    deleteClaudeDesktopProfile: (accountId: string, profileId: string): Promise<void> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_DeleteClaudeDesktopProfile, accountId, profileId),
+    applyClaudeDesktop: (request: ApplyClaudeDesktopProfileRequest): Promise<ClaudeDesktopStatus> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_ApplyClaudeDesktop, request),
+    restoreClaudeDesktopOfficial: (expectedRevision: string): Promise<ClaudeDesktopStatus> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_RestoreClaudeDesktopOfficial, expectedRevision),
+    restoreClaudeDesktopBackup: (id: string, expectedRevision: string): Promise<ClaudeDesktopStatus> =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_RestoreClaudeDesktopBackup, id, expectedRevision),
     onTargetChanged: (callback: (targetId: AgentRouterTargetId) => void): (() => void) => {
       const listener = (_: Electron.IpcRendererEvent, targetId: AgentRouterTargetId) => callback(targetId)
       ipcRenderer.on(IpcChannel.AgentRouter_TargetChanged, listener)
       return () => ipcRenderer.removeListener(IpcChannel.AgentRouter_TargetChanged, listener)
     },
-    inspectTarget: (targetId: AgentRouterTargetId, accountId?: string) =>
-      ipcRenderer.invoke(IpcChannel.AgentRouter_InspectTarget, targetId, accountId),
+    inspectTarget: (targetId: AgentRouterTargetId, accountId?: string, refreshEnvironment = false) =>
+      ipcRenderer.invoke(IpcChannel.AgentRouter_InspectTarget, targetId, accountId, refreshEnvironment),
     identifyConfig: (filePath: string) => ipcRenderer.invoke(IpcChannel.AgentRouter_IdentifyConfig, filePath),
     selectConfig: (targetId: AgentRouterTargetId) => ipcRenderer.invoke(IpcChannel.AgentRouter_SelectConfig, targetId),
     setWorkBuddyEdition: (edition: WorkBuddyEdition) =>

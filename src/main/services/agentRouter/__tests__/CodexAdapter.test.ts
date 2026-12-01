@@ -42,7 +42,7 @@ describe('CodexAdapter', () => {
     expect(() => adapter.parseAuthJson('null')).toThrow()
   })
 
-  it('writes the managed provider with requires_openai_auth and points model_provider at it', () => {
+  it('writes provider-scoped authentication and points model_provider at it', () => {
     const plan = adapter.buildManagedPlan({}, profile, 'sk-live-key', 'https://api.aionly.com/v1')
     const providers = plan.configToml.model_providers as Record<string, Record<string, unknown>>
     const provider = providers[CODEX_MANAGED_PROVIDER_ID]
@@ -50,13 +50,13 @@ describe('CodexAdapter', () => {
       name: CODEX_MANAGED_PROVIDER_ID,
       base_url: 'https://api.aionly.com/v1',
       wire_api: 'responses',
-      requires_openai_auth: true
+      requires_openai_auth: false
     })
     expect(provider).not.toHaveProperty('env_key')
     expect(plan.configToml.model_provider).toBe(CODEX_MANAGED_PROVIDER_ID)
     expect(plan.configToml.model).toBe('qwen3-max')
     expect(plan.configToml.disable_response_storage).toBe(true)
-    expect(plan.authJson.OPENAI_API_KEY).toBe('sk-live-key')
+    expect(provider.experimental_bearer_token).toBe('sk-live-key')
   })
 
   it('keeps unrelated user keys and managed values update in place', () => {
@@ -83,36 +83,29 @@ describe('CodexAdapter', () => {
     ]
     expect(managed.env_key).toBeUndefined()
     expect(managed.wire_api).toBe('responses')
-    expect((plan.authJson as Record<string, unknown>).OPENAI_API_KEY).toBe('sk-new')
+    expect(managed.experimental_bearer_token).toBe('sk-new')
     expect(plan.configToml.model).toBe('qwen3-max')
   })
 
   it('previews only changed fields and masks the credential', () => {
     const currentToml = adapter.parseConfigToml('')
-    const currentAuth = adapter.parseAuthJson('')
-    const entries = adapter.createPreview(
-      currentToml,
-      currentAuth,
-      profile,
-      'sk-secret-value',
-      'https://api.aionly.com/v1'
-    )
+    const entries = adapter.createPreview(currentToml, profile, 'sk-secret-value', 'https://api.aionly.com/v1')
     const fields = entries.map(({ field }) => field)
     expect(fields).toContain('model')
     expect(fields).toContain('model_provider')
-    expect(fields).toContain('OPENAI_API_KEY')
-    const key = entries.find(({ field }) => field === 'OPENAI_API_KEY')
+    expect(fields).toContain('experimental_bearer_token')
+    const key = entries.find(({ field }) => field === 'experimental_bearer_token')
     expect(key?.next).not.toContain('sk-secret-value')
     expect(key?.sensitive).toBe(true)
+    expect(fields).not.toContain('OPENAI_API_KEY')
     // unchanged fields are skipped
     const stable = adapter.createPreview(
       planTomlFor(adapter, profile, 'https://api.aionly.com/v1'),
-      { OPENAI_API_KEY: 'sk-secret-value' },
       profile,
       'sk-secret-value',
       'https://api.aionly.com/v1'
     )
-    expect(stable.find(({ field }) => field === 'OPENAI_API_KEY')).toBeUndefined()
+    expect(stable.find(({ field }) => field === 'experimental_bearer_token')).toBeUndefined()
   })
 
   it('removes managed fields while keeping user content and unmanaged providers', () => {
@@ -133,7 +126,7 @@ describe('CodexAdapter', () => {
         }
       })
     )
-    const currentAuth = adapter.parseAuthJson(adapter.serializeAuthJson({ OPENAI_API_KEY: 'sk-old' }))
+    const currentAuth = { OPENAI_API_KEY: 'sk-old', tokens: { refresh_token: 'official-token' } }
     const removed = adapter.removeManagedFields(currentToml, currentAuth)
     expect(removed.configToml.model).toBeUndefined()
     expect(removed.configToml.model_provider).toBeUndefined()
@@ -141,7 +134,7 @@ describe('CodexAdapter', () => {
     expect(removed.configToml.disable_response_storage).toBeUndefined()
     expect(removed.configToml.approval_policy).toBe('on-request')
     expect(Object.keys(removed.configToml.model_providers as Record<string, unknown>)).toEqual(['custom'])
-    expect(removed.authJson.OPENAI_API_KEY).toBeUndefined()
+    expect(removed.authJson).toEqual(currentAuth)
   })
 
   it('detects managed fields and clears reasoning effort when unset', () => {
@@ -176,10 +169,11 @@ describe('CodexAdapter', () => {
   it('verifies written documents and fails on drift', () => {
     const plan = adapter.buildManagedPlan({}, profile, 'sk-live', 'https://api.aionly.com/v1')
     const tomlContent = adapter.serializeConfigToml(plan.configToml)
-    const authContent = adapter.serializeAuthJson(plan.authJson)
-    adapter.verify(tomlContent, authContent, plan.configToml, plan.authJson)
+    adapter.verify(tomlContent, plan.configToml)
     const drifted = adapter.serializeConfigToml({ ...plan.configToml, model: 'other' })
-    expect(() => adapter.verify(drifted, authContent, plan.configToml, plan.authJson)).toThrow()
+    expect(() => adapter.verify(drifted, plan.configToml)).toThrow()
+    const credentialDrift = adapter.buildManagedPlan({}, profile, 'wrong-key', 'https://api.aionly.com/v1')
+    expect(() => adapter.verify(adapter.serializeConfigToml(credentialDrift.configToml), plan.configToml)).toThrow()
   })
 })
 

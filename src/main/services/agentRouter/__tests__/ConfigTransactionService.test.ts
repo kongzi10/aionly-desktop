@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -33,6 +33,25 @@ describe('ConfigTransactionService', () => {
     expect(result.backupId).toBeTruthy()
     expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual([{ id: 'gpt-5' }])
     expect((await readdir(root)).some((name) => name.endsWith('.tmp'))).toBe(false)
+  })
+
+  it.skipIf(process.platform === 'win32')('restricts existing and new backup permissions', async () => {
+    const directory = join(root, '.aionly-backups')
+    await mkdir(directory)
+    await chmod(directory, 0o755)
+    await writeFile(join(directory, 'old.bak'), 'old')
+    await chmod(join(directory, 'old.bak'), 0o644)
+    const service = new ConfigTransactionService()
+    const before = await service.readSnapshot(configPath)
+    const result = await service.apply({
+      configPath,
+      expectedRevision: before.revision,
+      serializedContent: '{}',
+      verify: () => undefined
+    })
+    expect((await stat(directory)).mode & 0o777).toBe(0o700)
+    expect((await stat(join(directory, 'old.bak'))).mode & 0o777).toBe(0o600)
+    expect((await stat(join(directory, result.backupId))).mode & 0o777).toBe(0o600)
   })
 
   it('rejects a stale revision without changing the target', async () => {

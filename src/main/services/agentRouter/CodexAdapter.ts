@@ -16,7 +16,13 @@ const CONFIG_FIELDS: readonly CodexManagedField[] = [
   'disable_response_storage'
 ]
 
-const PROVIDER_FIELDS: readonly CodexManagedField[] = ['name', 'base_url', 'wire_api', 'requires_openai_auth']
+const PROVIDER_FIELDS: readonly CodexManagedField[] = [
+  'name',
+  'base_url',
+  'wire_api',
+  'requires_openai_auth',
+  'experimental_bearer_token'
+]
 
 // Managed provider id and display name follow the build flavor: CN build (llm.aiionly.com) → 'AiiOnly', global build → 'AiOnly'
 export const CODEX_MANAGED_PROVIDER_ID = APP_API_HOST.includes('aiionly') ? 'AiiOnly' : 'AiOnly'
@@ -32,7 +38,6 @@ const asObject = (value: unknown): Record<string, unknown> =>
 export interface CodexManagedPlan {
   configToml: Record<string, unknown>
   provider: Record<string, unknown>
-  authJson: CodexAuthJson
 }
 
 export class CodexAdapter {
@@ -69,7 +74,7 @@ export class CodexAdapter {
    * - config.toml keeps the user's own content; we own the managed `[model_providers.AiOnly]`
    *   table (id follows the build flavor), the top-level `model_provider` id string, the `model`
    *   selection and reasoning flags.
-   * - auth.json only carries OPENAI_API_KEY (read by Codex via requires_openai_auth).
+   * - Provider-scoped authentication leaves the official auth.json login untouched.
    */
   buildManagedPlan(
     currentToml: Record<string, unknown>,
@@ -86,8 +91,9 @@ export class CodexAdapter {
     provider.name = CODEX_MANAGED_PROVIDER_ID
     provider.base_url = apiUrl
     provider.wire_api = 'responses'
-    provider.requires_openai_auth = true
-    // env_key was written by earlier managed applies; requires_openai_auth replaces it
+    provider.requires_openai_auth = false
+    provider.experimental_bearer_token = credential
+    // Replace the environment-based authentication used by earlier managed applies.
     delete provider.env_key
     providers[CODEX_MANAGED_PROVIDER_ID] = provider
     configToml.model_providers = providers
@@ -95,23 +101,21 @@ export class CodexAdapter {
     configToml.model = profile.model
     configToml.model_reasoning_effort = 'medium'
     configToml.disable_response_storage = true
-    const authJson: CodexAuthJson = { OPENAI_API_KEY: credential }
-    return { configToml, provider, authJson }
+    return { configToml, provider }
   }
 
   createPreview(
     currentToml: Record<string, unknown>,
-    currentAuth: CodexAuthJson,
     profile: CodexRouteProfile,
     credential: string,
     apiUrl: string
   ): CodexRoutePreviewEntry[] {
     const plan = this.buildManagedPlan(currentToml, profile, credential, apiUrl)
-    return ([...CONFIG_FIELDS, ...PROVIDER_FIELDS, 'OPENAI_API_KEY'] as const).flatMap((field) => {
-      const previous = this.readField(currentToml, currentAuth, field)
-      const upcoming = this.readField(plan.configToml, plan.authJson, field)
+    return [...CONFIG_FIELDS, ...PROVIDER_FIELDS].flatMap((field) => {
+      const previous = this.readConfigField(currentToml, field)
+      const upcoming = this.readConfigField(plan.configToml, field)
       if (previous === upcoming) return []
-      const sensitive = field === 'OPENAI_API_KEY'
+      const sensitive = field === 'experimental_bearer_token'
       return [
         {
           field,
@@ -134,7 +138,6 @@ export class CodexAdapter {
     if (Object.keys(providers).length) configToml.model_providers = providers
     else delete configToml.model_providers
     const authJson = { ...currentAuth }
-    delete authJson.OPENAI_API_KEY
     return { configToml, authJson }
   }
 
@@ -153,21 +156,12 @@ export class CodexAdapter {
     return `${JSON.stringify(authJson, null, 2)}\n`
   }
 
-  verify(
-    configTomlContent: string,
-    authJsonContent: string,
-    expectedToml: Record<string, unknown>,
-    expectedAuth: CodexAuthJson
-  ): void {
+  verify(configTomlContent: string, expectedToml: Record<string, unknown>): void {
     const actualToml = this.parseConfigToml(configTomlContent)
-    const actualAuth = this.parseAuthJson(authJsonContent)
     for (const field of [...CONFIG_FIELDS, ...PROVIDER_FIELDS]) {
       if (this.readConfigField(expectedToml, field) !== this.readConfigField(actualToml, field)) {
         throw new AgentRouterError('VERIFY_FAILED', `Codex config was not applied: ${field}`)
       }
-    }
-    if ((expectedAuth.OPENAI_API_KEY ?? undefined) !== (actualAuth.OPENAI_API_KEY ?? undefined)) {
-      throw new AgentRouterError('VERIFY_FAILED', 'Codex auth was not applied: OPENAI_API_KEY')
     }
   }
 
@@ -182,17 +176,5 @@ export class CodexAdapter {
     if (typeof value === 'string') return value
     if (typeof value === 'boolean') return String(value)
     return undefined
-  }
-
-  private readField(
-    configToml: Record<string, unknown>,
-    authJson: CodexAuthJson,
-    field: CodexManagedField
-  ): string | undefined {
-    if (field === 'OPENAI_API_KEY') {
-      const value = authJson.OPENAI_API_KEY
-      return typeof value === 'string' ? value : undefined
-    }
-    return this.readConfigField(configToml, field)
   }
 }

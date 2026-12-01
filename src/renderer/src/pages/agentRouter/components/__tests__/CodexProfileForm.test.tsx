@@ -42,6 +42,36 @@ describe('CodexProfileForm', () => {
     expect(screen.getByLabelText('agentRouter.toggleApiKeyVisibility')).toBeInTheDocument()
   })
 
+  it('saves multiple models with a selected default', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(
+      <CodexProfileForm
+        apiCredentials={[{ id: 'key', kind: 'api', label: 'Key', value: 'secret' }]}
+        tokenPlanCredentials={[]}
+        apiModels={[
+          { id: 'model-a', name: 'A', modelTypes: [] },
+          { id: 'model-b', name: 'B', modelTypes: [] }
+        ]}
+        busy={false}
+        onSave={onSave}
+        onRemove={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    await user.type(screen.getByLabelText('agentRouter.codex.profileName'), 'Multi')
+    await user.click(screen.getAllByRole('combobox')[0])
+    await user.click(screen.getByText('Key'))
+    await user.click(screen.getByRole('combobox', { name: 'agentRouter.modelId' }))
+    await user.click(screen.getByTitle('model-a'))
+    await user.click(screen.getByTitle('model-b'))
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('combobox', { name: 'agentRouter.codex.defaultModel' }))
+    await user.click(screen.getAllByText('model-b').at(-1)!)
+    await user.click(screen.getByRole('button', { name: 'agentRouter.codex.save' }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ model: 'model-b', models: ['model-a', 'model-b'] }))
+  })
+
   it('masks and reveals the selected API key like WorkBuddy', async () => {
     const user = userEvent.setup()
     render(

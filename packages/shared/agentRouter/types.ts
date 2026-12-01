@@ -159,6 +159,7 @@ export interface CodexRouteProfile {
   accessMode: AgentRouteAccessMode
   tokenPlanId?: string
   model: string
+  models?: string[]
   reasoningEffort?: CodexReasoningEffort
   managedAt: string
 }
@@ -179,6 +180,7 @@ export interface SaveCodexProfileRequest {
   tokenPlanId?: string
   apiKey: string
   model: string
+  models?: string[]
   reasoningEffort?: CodexReasoningEffort
 }
 
@@ -198,7 +200,7 @@ export type CodexManagedField =
   | 'base_url'
   | 'wire_api'
   | 'requires_openai_auth'
-  | 'OPENAI_API_KEY'
+  | 'experimental_bearer_token'
 
 export interface CodexRoutePreviewEntry {
   field: CodexManagedField
@@ -269,6 +271,8 @@ export type WorkBuddyEdition = 'domestic' | 'overseas'
 
 export interface TargetSnapshot {
   targetId: AgentRouterTargetId
+  /** Installation evidence, independent of the configuration file's state. */
+  installed?: boolean
   configPath: string
   authPath?: string
   exists: boolean

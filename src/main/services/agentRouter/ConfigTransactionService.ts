@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, normalize, resolve } from 'node:path'
 
 export type TransactionErrorCode =
@@ -97,6 +97,7 @@ export class ConfigTransactionService {
   async listBackups(configPath: string): Promise<BackupInfo[]> {
     const directory = this.backupDirectory(configPath)
     try {
+      await this.secureBackupDirectory(directory)
       const names = (await readdir(directory))
         .filter((name) => name.endsWith('.bak'))
         .toSorted()
@@ -175,12 +176,16 @@ export class ConfigTransactionService {
     const backupId = `${Date.now()}-${randomUUID()}.bak`
     const backupPath = join(this.backupDirectory(configPath), backupId)
     try {
-      await mkdir(dirname(backupPath), { recursive: true })
+      await mkdir(dirname(backupPath), { recursive: true, mode: 0o700 })
+      await this.secureBackupDirectory(dirname(backupPath))
       const backupPayload: BackupPayload[] = snapshots.map(({ target, snapshot }) => ({
         target,
         content: snapshot.content
       }))
-      await writeFile(backupPath, `${BACKUP_MAGIC}\n${JSON.stringify(backupPayload)}`, 'utf8')
+      await writeFile(backupPath, `${BACKUP_MAGIC}\n${JSON.stringify(backupPayload)}`, {
+        encoding: 'utf8',
+        mode: 0o600
+      })
     } catch (error) {
       throw new ConfigTransactionError('BACKUP_FAILED', 'Could not create a configuration backup', { cause: error })
     }
@@ -241,6 +246,17 @@ export class ConfigTransactionService {
 
   private backupDirectory(configPath: string): string {
     return join(dirname(resolve(configPath)), '.aionly-backups')
+  }
+
+  private async secureBackupDirectory(directory: string): Promise<void> {
+    if (process.platform === 'win32') return
+    await chmod(directory, 0o700)
+    const entries = await readdir(directory, { withFileTypes: true })
+    await Promise.all(
+      entries
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.bak'))
+        .map((entry) => chmod(join(directory, entry.name), 0o600))
+    )
   }
 
   private safeBackupPath(configPath: string, backupId: string): string {

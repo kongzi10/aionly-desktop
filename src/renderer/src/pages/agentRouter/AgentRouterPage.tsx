@@ -3,7 +3,7 @@ import { Navbar, NavbarCenter } from '@renderer/components/app/Navbar'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { message } from 'antd'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
 
@@ -13,6 +13,7 @@ import workbuddyLogo from './assets/workbuddy.svg'
 import { AddRouteModal } from './components/AddRouteModal'
 import { ClaudeCodeProfileList } from './components/ClaudeCodeProfileList'
 import { ClaudeCodeProfileModal } from './components/ClaudeCodeProfileModal'
+import { ClaudeDesktopPanel } from './components/ClaudeDesktopPanel'
 import { CodexProfileList } from './components/CodexProfileList'
 import { CodexProfileModal } from './components/CodexProfileModal'
 import { CreateGlobalTemplateModal } from './components/CreateGlobalTemplateModal'
@@ -22,10 +23,11 @@ import { RouteList } from './components/RouteList'
 import { TargetStatusCard } from './components/TargetStatusCard'
 import { useAgentRouter } from './hooks/useAgentRouter'
 import { useClaudeCodeRouter } from './hooks/useClaudeCodeRouter'
+import { useClaudeDesktopRouter } from './hooks/useClaudeDesktopRouter'
 import { useCodexRouter } from './hooks/useCodexRouter'
 
 type ChipTone = 'success' | 'warning' | 'muted'
-type TargetId = 'workbuddy' | 'claude-code' | 'codex'
+type TargetId = 'workbuddy' | 'claude-code' | 'codex' | 'claude-desktop'
 
 const AgentRouterPage = () => {
   const { t } = useTranslation()
@@ -35,6 +37,21 @@ const AgentRouterPage = () => {
   const router = useAgentRouter()
   const claudeCode = useClaudeCodeRouter({ onError })
   const codex = useCodexRouter({ onError })
+  const [desktopModalOpen, setDesktopModalOpen] = useState(false)
+  const [desktopProfileId, setDesktopProfileId] = useState<string>()
+  useEffect(() => {
+    setDesktopModalOpen(false)
+    setDesktopProfileId(undefined)
+  }, [router.accountId])
+  const claudeDesktop = useClaudeDesktopRouter({
+    accountId: router.accountId,
+    onSaved: () => setDesktopModalOpen(false),
+    onError,
+    onApplied: () => {
+      setDesktopModalOpen(false)
+      messageApi.success(t('agentRouter.claudeDesktop.restartHint'))
+    }
+  })
   const [adding, setAdding] = useState(false)
   const [creatingTemplate, setCreatingTemplate] = useState(false)
   const [activeTab, setActiveTab] = useState<'routes' | 'global'>('routes')
@@ -47,14 +64,6 @@ const AgentRouterPage = () => {
     setProfileModalNew(isNew)
     setProfileModalOpen(true)
   }
-
-  /** 目标卡的状态胶囊：profile 类目标按「配置是否可写」判定，避免 needsAttention 被误报为未识别 */
-  const readyChip = (exists?: boolean, readable?: boolean, writable?: boolean): ChipTone =>
-    exists && readable && writable ? 'success' : 'muted'
-
-  const claudeCodeReady = readyChip(claudeCode.target?.exists, claudeCode.target?.readable, claudeCode.target?.writable)
-  const claudeCodeChip: ChipTone =
-    claudeCodeReady === 'success' ? 'success' : claudeCode.target?.detectionState === 'notFound' ? 'warning' : 'muted'
 
   const targetCards = [
     {
@@ -76,57 +85,74 @@ const AgentRouterPage = () => {
       id: 'codex' as TargetId,
       label: t('agentRouter.target.codex.label'),
       logo: codexLogo,
-      chip: (codex.target && codex.target.detectionState !== 'notFound' ? 'success' : 'muted') as ChipTone,
-      status:
-        codex.target && codex.target.detectionState !== 'notFound'
-          ? t('agentRouter.detected')
-          : t('agentRouter.notDetected'),
+      chip: (codex.target?.installed ? 'success' : 'muted') as ChipTone,
+      status: codex.target?.installed ? t('agentRouter.detected') : t('agentRouter.notDetected'),
       meta: <span>{t('agentRouter.planCount', { count: codex.library.profiles.length })}</span>
     },
     {
       id: 'claude-code' as TargetId,
       label: t('agentRouter.target.claudeCode.label'),
       logo: claudeCodeLogo,
-      chip: claudeCodeChip,
-      status:
-        claudeCodeChip === 'warning'
-          ? t('agentRouter.configNotFoundShort')
-          : claudeCodeChip === 'success'
-            ? t('agentRouter.detected')
-            : t('agentRouter.notDetected'),
+      chip: (claudeCode.target?.installed ? 'success' : 'muted') as ChipTone,
+      status: claudeCode.target?.installed ? t('agentRouter.detected') : t('agentRouter.notDetected'),
       meta: <span>{t('agentRouter.planCount', { count: claudeCode.library.profiles.length })}</span>
+    },
+    {
+      id: 'claude-desktop' as TargetId,
+      label: t('agentRouter.claudeDesktop.title'),
+      logo: claudeCodeLogo,
+      chip: (claudeDesktop.status?.installed ? 'success' : 'muted') as ChipTone,
+      status: t(claudeDesktop.status?.installed ? 'agentRouter.detected' : 'agentRouter.notDetected'),
+      meta: <span>{t('agentRouter.planCount', { count: claudeDesktop.library.profiles.length })}</span>
     }
   ]
 
   const refreshing =
-    activeTarget === 'workbuddy'
-      ? router.refreshing
-      : activeTarget === 'claude-code'
-        ? claudeCode.refreshing
-        : codex.refreshing
-  const refresh =
-    activeTarget === 'workbuddy' ? router.refresh : activeTarget === 'claude-code' ? claudeCode.refresh : codex.refresh
+    activeTarget === 'claude-desktop'
+      ? claudeDesktop.refreshing
+      : activeTarget === 'workbuddy'
+        ? router.refreshing
+        : activeTarget === 'claude-code'
+          ? claudeCode.refreshing
+          : codex.refreshing
+  const refresh = () =>
+    activeTarget === 'claude-desktop'
+      ? claudeDesktop.refresh()
+      : activeTarget === 'workbuddy'
+        ? router.refresh()
+        : activeTarget === 'claude-code'
+          ? claudeCode.refresh(true)
+          : codex.refresh(true)
 
   const primaryAction =
     activeTab === 'global'
       ? { label: t('agentRouter.createGlobalTemplate'), run: () => setCreatingTemplate(true) }
-      : activeTarget === 'workbuddy'
-        ? { label: t('agentRouter.addRoute'), run: () => setAdding(true) }
-        : activeTarget === 'claude-code'
-          ? {
-              label: t('agentRouter.claudeCode.newProfile'),
-              run: () => {
-                claudeCode.newProfile()
-                openProfileModal(true)
-              }
+      : activeTarget === 'claude-desktop'
+        ? {
+            label: t('agentRouter.claudeDesktop.newProfile'),
+            run: async () => {
+              await claudeDesktop.refresh()
+              setDesktopProfileId(undefined)
+              setDesktopModalOpen(true)
             }
-          : {
-              label: t('agentRouter.codex.newProfile'),
-              run: () => {
-                codex.newProfile()
-                openProfileModal(true)
+          }
+        : activeTarget === 'workbuddy'
+          ? { label: t('agentRouter.addRoute'), run: () => setAdding(true) }
+          : activeTarget === 'claude-code'
+            ? {
+                label: t('agentRouter.claudeCode.newProfile'),
+                run: () => {
+                  claudeCode.newProfile()
+                  openProfileModal(true)
+                }
               }
-            }
+            : {
+                label: t('agentRouter.codex.newProfile'),
+                run: () => {
+                  codex.newProfile()
+                  openProfileModal(true)
+                }
+              }
 
   return (
     <Page className="page-container nav-module-layout">
@@ -211,7 +237,42 @@ const AgentRouterPage = () => {
                   </RailItem>
                 ))}
               </Rail>
-              {activeTarget === 'workbuddy' ? (
+              {activeTarget === 'claude-desktop' ? (
+                <Main data-testid="claude-desktop-target-page">
+                  <PaneHeader>
+                    <PaneTitle>
+                      <strong>{t('agentRouter.plans')}</strong>
+                      <CountChip>
+                        {t('agentRouter.planCount', { count: claudeDesktop.library.profiles.length })}
+                      </CountChip>
+                    </PaneTitle>
+                  </PaneHeader>
+                  <ClaudeDesktopPanel
+                    key={router.accountId}
+                    profiles={claudeDesktop.library.profiles}
+                    activeProfileId={claudeDesktop.activeProfileId}
+                    profile={claudeDesktop.library.profiles.find((p) => p.id === desktopProfileId)}
+                    onSave={(request) => void claudeDesktop.saveDraft(request)}
+                    onRemove={(id) => void claudeDesktop.removeProfile(id)}
+                    open={desktopModalOpen}
+                    onCancel={() => setDesktopModalOpen(false)}
+                    onConfigure={async (id) => {
+                      await claudeDesktop.refresh()
+                      setDesktopProfileId(id)
+                      setDesktopModalOpen(true)
+                    }}
+                    status={claudeDesktop.status}
+                    busy={claudeDesktop.busy || claudeDesktop.refreshing}
+                    failed={claudeDesktop.failed}
+                    apiCredentials={router.apiCredentials}
+                    tokenPlanCredentials={router.tokenPlanCredentials}
+                    apiModels={router.apiModels}
+                    onApply={(request) => void claudeDesktop.apply(request)}
+                    onRestoreOfficial={() => void claudeDesktop.restoreOfficial()}
+                    onRestoreBackup={() => void claudeDesktop.restoreBackup()}
+                  />
+                </Main>
+              ) : activeTarget === 'workbuddy' ? (
                 <Main data-testid="workbuddy-target-page">
                   <PaneHeader>
                     <PaneTitle>

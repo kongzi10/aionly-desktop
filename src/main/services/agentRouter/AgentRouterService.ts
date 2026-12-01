@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { access, readFile, stat } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 
+import { executeCommand, findExecutableInEnv } from '@main/utils/process'
 import type {
   AgentRouteConfig,
   AgentRouteModel,
@@ -90,6 +91,12 @@ export class AgentRouterService {
       !request.name.trim() ||
       !request.model.trim() ||
       !request.apiKey ||
+      (request.models !== undefined &&
+        (!Array.isArray(request.models) ||
+          !request.models.length ||
+          request.models.some((id) => typeof id !== 'string' || !id.trim() || id !== id.trim()) ||
+          new Set(request.models).size !== request.models.length ||
+          !request.models.includes(request.model.trim()))) ||
       (request.accessMode === 'tokenPlan') !== Boolean(request.tokenPlanId)
     ) {
       throw new AgentRouterError('INVALID_REQUEST', 'Invalid Codex route profile')
@@ -108,6 +115,7 @@ export class AgentRouterService {
       accessMode: request.accessMode,
       tokenPlanId: request.tokenPlanId,
       model: request.model.trim(),
+      models: request.models ?? [request.model.trim()],
       reasoningEffort: 'medium',
       managedAt: new Date().toISOString()
     }
@@ -200,42 +208,118 @@ export class AgentRouterService {
 
   async previewCodexRoute(
     configPath: string,
-    authPath: string,
+    _authPath: string,
     request: PreviewCodexRouteRequest
   ): Promise<CodexApplyPreview> {
     const normalizedPath = resolve(configPath)
-    const normalizedAuthPath = resolve(authPath)
-    const [snapshot, authSnapshot] = await Promise.all([
-      this.transaction.readSnapshot(normalizedPath, { allowMissing: true }),
-      this.transaction.readSnapshot(normalizedAuthPath, { allowMissing: true })
-    ])
+    const snapshot = await this.transaction.readSnapshot(normalizedPath, { allowMissing: true })
     if (snapshot.revision !== request.expectedRevision)
       throw new AgentRouterError('REVISION_CONFLICT', 'Target changed')
     const library = await this.listCodexProfiles(request.accountId)
     const profile = library.profiles.find(({ id }) => id === request.profileId)
     if (!profile) throw new AgentRouterError('INVALID_REQUEST', 'Codex route profile does not exist')
     const currentToml = this.codexAdapter.parseConfigToml(snapshot.content)
-    const currentAuth = this.codexAdapter.parseAuthJson(authSnapshot.content)
     const credential = await this.credentialSnapshots
       .resolve(request.accountId, 'codex', profile.credentialId)
       .catch(() => {
         throw new AgentRouterError('CREDENTIAL_UNAVAILABLE', 'Codex credential is unavailable')
       })
     const merged = this.codexAdapter.buildManagedPlan(currentToml, profile, credential, request.apiUrl)
-    const entries = this.codexAdapter.createPreview(currentToml, currentAuth, profile, credential, request.apiUrl)
+    const configDirectory = dirname(normalizedPath)
+    const catalogPath = join(configDirectory, 'aionly-model-catalog.json')
+    const configuredCatalog =
+      typeof currentToml.model_catalog_json === 'string' ? currentToml.model_catalog_json : undefined
+    const sourcePath = configuredCatalog
+      ? isAbsolute(configuredCatalog)
+        ? configuredCatalog
+        : resolve(configDirectory, configuredCatalog)
+      : join(configDirectory, 'models_cache.json')
+    let catalog: { models: Record<string, unknown>[] }
+    try {
+      const raw = JSON.parse(await readFile(sourcePath, 'utf8')) as { models?: unknown }
+      if (
+        !Array.isArray(raw.models) ||
+        raw.models.some((model) => !model || typeof model !== 'object' || Array.isArray(model))
+      )
+        throw new Error('Invalid model catalog')
+      catalog = { ...raw, models: raw.models as Record<string, unknown>[] }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || configuredCatalog)
+        throw new AgentRouterError('INVALID_CONFIG', 'Cannot read the existing Codex model catalog')
+      const executable = await findExecutableInEnv('codex')
+      if (!executable) {
+        catalog = { models: [] }
+      } else
+        try {
+          const bundled = JSON.parse(
+            await executeCommand(executable, ['debug', 'models', '--bundled'], { capture: true, timeout: 10000 })
+          ) as { models?: unknown }
+          if (!Array.isArray(bundled.models)) throw new Error('Invalid bundled catalog')
+          catalog = { models: bundled.models as Record<string, unknown>[] }
+        } catch {
+          throw new AgentRouterError('INVALID_CONFIG', 'Cannot load the Codex bundled model catalog')
+        }
+    }
+    for (const selectedModel of profile.models ?? [profile.model]) {
+      const existingModel = catalog.models.find((model) => model.slug === selectedModel)
+      if (existingModel) {
+        existingModel.visibility = 'list'
+      } else {
+        catalog.models.push({
+          slug: selectedModel,
+          display_name: selectedModel,
+          description: selectedModel,
+          base_instructions: 'You are Codex, a coding agent working in a shared workspace.',
+          default_reasoning_level: 'medium',
+          supported_reasoning_levels: [
+            { effort: 'low', description: 'Low' },
+            { effort: 'medium', description: 'Medium' },
+            { effort: 'high', description: 'High' }
+          ],
+          shell_type: 'shell_command',
+          visibility: 'list',
+          supported_in_api: true,
+          priority: 1000,
+          supports_reasoning_summaries: false,
+          default_reasoning_summary: 'none',
+          support_verbosity: false,
+          truncation_policy: { mode: 'bytes', limit: 10000 },
+          supports_parallel_tool_calls: false,
+          context_window: 128000,
+          max_context_window: 128000,
+          effective_context_window_percent: 95,
+          experimental_supported_tools: [],
+          input_modalities: ['text'],
+          supports_search_tool: false
+        })
+      }
+    }
+    merged.configToml.model_catalog_json = catalogPath
+    const catalogSnapshot = await this.transaction.readSnapshot(catalogPath, { allowMissing: true })
+    const serializedCatalog = `${JSON.stringify(catalog, null, 2)}\n`
+    const entries = this.codexAdapter.createPreview(currentToml, profile, credential, request.apiUrl)
     const counts = this.countCodexChanges(entries)
     const pending: PendingAgentRouterApply = {
       accountId: request.accountId,
       targetId: 'codex',
       configPath: normalizedPath,
       serializedContent: this.codexAdapter.serializeConfigToml(merged.configToml),
-      authPath: normalizedAuthPath,
-      serializedAuthContent: this.codexAdapter.serializeAuthJson(merged.authJson),
-      expectedAuthRevision: authSnapshot.revision,
+      authPath: catalogPath,
+      serializedAuthContent: serializedCatalog,
+      expectedAuthRevision: catalogSnapshot.revision,
       counts,
       allowMissing: true,
-      verify: (content, authContent) =>
-        this.codexAdapter.verify(content, authContent ?? '', merged.configToml, merged.authJson),
+      verify: (content, catalogContent) => {
+        this.codexAdapter.verify(content, merged.configToml)
+        if (this.codexAdapter.parseConfigToml(content).model_catalog_json !== catalogPath)
+          throw new Error('Codex model catalog path verification failed')
+        if (
+          (profile.models ?? [profile.model]).some(
+            (id) => !JSON.parse(catalogContent ?? '{}').models?.some((model: { slug?: string }) => model.slug === id)
+          )
+        )
+          throw new Error('Codex model catalog verification failed')
+      },
       afterApply: () =>
         this.codexProfiles.save(request.accountId, {
           ...library,

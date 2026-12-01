@@ -17,7 +17,8 @@ export const TargetStatusCard = ({
   missingConfigWillBeCreated?: boolean
 }) => {
   const { t } = useTranslation()
-  const ready = Boolean(target?.exists && target.readable && target.writable)
+  const ready = Boolean(target?.detectionState === 'detected' && target.exists && target.readable && target.writable)
+  const profileTarget = target?.targetId === 'codex' || target?.targetId === 'claude-code'
   const willCreateConfig = missingConfigWillBeCreated && target?.detectionState === 'notFound'
   const tone: Tone = ready ? 'success' : willCreateConfig ? 'neutral' : 'warning'
 
@@ -47,6 +48,10 @@ export const TargetStatusCard = ({
               : t('agentRouter.configNeedsAttentionDescription')}
           </span>
         ) : null}
+        {profileTarget ? <ConfigPath title={target.configPath}>{target.configPath}</ConfigPath> : null}
+        {profileTarget && target.installed === false ? (
+          <Notice>{t('agentRouter.installationNotDetectedDescription')}</Notice>
+        ) : null}
       </Copy>
       {ready && showEntryCounts ? (
         <Facts>
@@ -70,7 +75,7 @@ export const TargetStatusCard = ({
 
 const toneColor = (tone: Tone) => (tone === 'success' ? '34 170 120' : tone === 'warning' ? '233 154 46' : '96 150 255')
 
-const StatusBar = styled.div<{ $tone: Tone }>`
+export const StatusBar = styled.div<{ $tone: Tone }>`
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -87,7 +92,7 @@ const StatusBar = styled.div<{ $tone: Tone }>`
   }
 `
 
-const StateIcon = styled.span<{ $tone: Tone }>`
+export const StateIcon = styled.span<{ $tone: Tone }>`
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -103,7 +108,7 @@ const StateIcon = styled.span<{ $tone: Tone }>`
   }
 `
 
-const Copy = styled.div`
+export const Copy = styled.div`
   display: flex;
   flex: 1;
   flex-wrap: wrap;
@@ -166,7 +171,17 @@ const Divider = styled.span`
   background: var(--color-border);
 `
 
-const Action = styled.button`
+export const ConfigPath = styled.span`
+  flex-basis: 100%;
+  color: var(--color-text-3);
+`
+
+export const Notice = styled.span`
+  flex-basis: 100%;
+  white-space: normal;
+`
+
+export const Action = styled.button`
   flex: 0 0 auto;
   height: 24px;
   padding: 0 10px;

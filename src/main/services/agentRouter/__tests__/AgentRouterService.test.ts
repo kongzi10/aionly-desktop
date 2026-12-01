@@ -1,11 +1,13 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import * as processUtils from '@main/utils/process'
 import type { AgentRouteModel, PreviewWorkBuddyRoutesRequest } from '@shared/agentRouter'
 import { LOGO_URL } from '@shared/config/constant'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AgentRouterService } from '../AgentRouterService'
+import { CodexAdapter } from '../CodexAdapter'
 import { RouteRecordStore } from '../RouteRecordStore'
 
 const model: AgentRouteModel = {
@@ -802,10 +804,181 @@ describe('AgentRouterService Codex routes', () => {
     await mkdir(join(root, '.codex'), { recursive: true })
     await writeFile(configPath, '', 'utf8')
     await writeFile(authPath, '{}\n', 'utf8')
+    await writeFile(join(root, '.codex', 'models_cache.json'), JSON.stringify({ models: [] }), 'utf8')
     service = new AgentRouterService({ dataRoot: join(root, 'data') })
   })
 
   afterEach(async () => rm(root, { recursive: true, force: true }))
+
+  it('applies a selected model when neither cache nor CLI is available', async () => {
+    await rm(join(root, '.codex', 'models_cache.json'))
+    const find = vi.spyOn(processUtils, 'findExecutableInEnv').mockResolvedValue(null)
+    try {
+      const profile = await service.saveCodexProfile('account-a', {
+        name: 'Desktop',
+        accessMode: 'api',
+        apiKey: 'key',
+        model: 'model-a'
+      })
+      const snapshot = await service.inspectCodexTarget(configPath, authPath)
+      const preview = await service.previewCodexRoute(configPath, authPath, {
+        accountId: 'account-a',
+        profileId: profile.id,
+        expectedRevision: snapshot.revision!,
+        apiUrl: 'https://api.aionly.com/v1'
+      })
+      await service.apply({
+        accountId: 'account-a',
+        previewToken: preview.previewToken,
+        expectedRevision: preview.expectedRevision
+      })
+      const catalog = JSON.parse(await readFile(join(root, '.codex', 'aionly-model-catalog.json'), 'utf8'))
+      expect(catalog.models).toEqual([expect.objectContaining({ slug: 'model-a', visibility: 'list' })])
+    } finally {
+      find.mockRestore()
+    }
+  })
+
+  it('prepares a missing custom Codex home without touching the default configuration', async () => {
+    const selectedConfig = join(root, 'custom-home', 'config.toml')
+    const selectedAuth = join(root, 'custom-home', 'auth.json')
+    await mkdir(join(root, 'custom-home'), { recursive: true })
+    await writeFile(join(root, 'custom-home', 'models_cache.json'), JSON.stringify({ models: [] }), 'utf8')
+    const profile = await service.saveCodexProfile('account-a', {
+      name: 'Prepared profile',
+      accessMode: 'api',
+      apiKey: 'prepared-key',
+      model: 'gpt-5-codex'
+    })
+    const initial = await service.inspectCodexTarget(selectedConfig, selectedAuth, 'account-a')
+    expect(initial).toMatchObject({ exists: false, detectionState: 'notFound' })
+    const preview = await service.previewCodexRoute(selectedConfig, selectedAuth, {
+      accountId: 'account-a',
+      profileId: profile.id,
+      expectedRevision: initial.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    expect(await readFile(selectedConfig, 'utf8')).toContain('gpt-5-codex')
+    await expect(readFile(selectedAuth, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(selectedConfig, 'utf8')).toContain('experimental_bearer_token = "prepared-key"')
+    expect(await readFile(configPath, 'utf8')).toBe('')
+    expect(await readFile(authPath, 'utf8')).toBe('{}\n')
+    expect(await service.inspectCodexTarget(selectedConfig, selectedAuth, 'account-a')).toMatchObject({
+      configPath: selectedConfig,
+      authPath: selectedAuth,
+      detectionState: 'detected'
+    })
+  })
+
+  it('adds the selected model to a catalog without discarding existing entries or touching login', async () => {
+    await writeFile(
+      join(root, '.codex', 'models_cache.json'),
+      JSON.stringify({ models: [{ slug: 'existing-model', visibility: 'list' }] })
+    )
+    const profile = await service.saveCodexProfile('account-a', {
+      name: 'MiniMax',
+      accessMode: 'api',
+      apiKey: 'secret',
+      model: 'MiniMax-M3'
+    })
+    const snapshot = await service.inspectCodexTarget(configPath, authPath, 'account-a')
+    const preview = await service.previewCodexRoute(configPath, authPath, {
+      accountId: 'account-a',
+      profileId: profile.id,
+      expectedRevision: snapshot.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    const result = await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    const parsed = new CodexAdapter().parseConfigToml(await readFile(configPath, 'utf8'))
+    const catalog = JSON.parse(await readFile(String(parsed.model_catalog_json), 'utf8'))
+    expect(catalog.models.map((model: { slug: string }) => model.slug)).toEqual(['existing-model', 'MiniMax-M3'])
+    expect(catalog.models[1]).toMatchObject({ slug: 'MiniMax-M3', visibility: 'list', supported_in_api: true })
+    await service.rollback('codex', configPath, result.backupId, result.revision)
+    expect(await readFile(configPath, 'utf8')).toBe('')
+  })
+
+  it('saves multiple models and applies the selected default to the catalog', async () => {
+    const profile = await service.saveCodexProfile('account-a', {
+      name: 'Multi',
+      accessMode: 'api',
+      apiKey: 'key',
+      model: 'model-b',
+      models: ['model-a', 'model-b']
+    })
+    expect((await service.listCodexProfiles('account-a')).profiles[0]).toMatchObject({
+      model: 'model-b',
+      models: ['model-a', 'model-b']
+    })
+    const snapshot = await service.inspectCodexTarget(configPath, authPath, 'account-a')
+    const preview = await service.previewCodexRoute(configPath, authPath, {
+      accountId: 'account-a',
+      profileId: profile.id,
+      expectedRevision: snapshot.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    const config = new CodexAdapter().parseConfigToml(await readFile(configPath, 'utf8'))
+    expect(config.model).toBe('model-b')
+    const catalog = JSON.parse(await readFile(String(config.model_catalog_json), 'utf8'))
+    expect(catalog.models.map((item: { slug: string }) => item.slug)).toEqual(['model-a', 'model-b'])
+    await expect(
+      service.saveCodexProfile('account-a', {
+        name: 'Invalid',
+        accessMode: 'api',
+        apiKey: 'key',
+        model: 'other',
+        models: ['model-a']
+      })
+    ).rejects.toThrow()
+  })
+
+  it('applies and rolls back routes without changing official login credentials', async () => {
+    const originalAuth = '{ "auth_mode": "chatgpt", "tokens": { "refresh_token": "original-token" } }\n'
+    await writeFile(authPath, originalAuth, 'utf8')
+    const saved = await service.saveCodexProfile('account-a', {
+      name: 'API profile',
+      accessMode: 'api',
+      apiKey: 'route-secret-key',
+      model: 'gpt-5-codex'
+    })
+    const initial = await service.inspectCodexTarget(configPath, authPath, 'account-a')
+    const preview = await service.previewCodexRoute(configPath, authPath, {
+      accountId: 'account-a',
+      profileId: saved.id,
+      expectedRevision: initial.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    expect(JSON.stringify(preview)).not.toContain('route-secret-key')
+    expect(preview.entries).toContainEqual(
+      expect.objectContaining({ field: 'experimental_bearer_token', sensitive: true })
+    )
+    // Codex can refresh its login between preview and apply; routing must leave that update alone.
+    const refreshedAuth = originalAuth.replace('original-token', 'refreshed-token')
+    await writeFile(authPath, refreshedAuth, 'utf8')
+    const applied = await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    expect(await readFile(authPath, 'utf8')).toBe(refreshedAuth)
+    expect(await readFile(configPath, 'utf8')).toContain('experimental_bearer_token = "route-secret-key"')
+    await service.rollback('codex', configPath, applied.backupId, applied.revision)
+    expect(await readFile(authPath, 'utf8')).toBe(refreshedAuth)
+    expect(await readFile(configPath, 'utf8')).toBe('')
+  })
 
   it('deleting the active profile leaves Codex configuration files untouched', async () => {
     const saved = await service.saveCodexProfile('account-a', {

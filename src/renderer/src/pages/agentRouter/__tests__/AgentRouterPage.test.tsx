@@ -79,7 +79,18 @@ vi.mock('../hooks/useClaudeCodeRouter', () => ({
   useClaudeCodeRouter: () => claudeCode
 }))
 const codex = {
-  target: { targetId: 'codex', detectionState: 'notFound', issues: [], managedEntryCount: 0 },
+  target: {
+    targetId: 'codex',
+    configPath: '/mock/.codex/config.toml',
+    installed: false,
+    exists: false,
+    readable: false,
+    writable: true,
+    detectionState: 'notFound',
+    issues: [],
+    managedEntryCount: 0,
+    externalEntryCount: 0
+  } as TargetSnapshot,
   library: { version: 1 as const, profiles: [] as unknown[], activeProfileId: undefined as string | undefined },
   selectedProfileId: undefined,
   profile: undefined,
@@ -100,7 +111,38 @@ vi.mock('../hooks/useCodexRouter', () => ({
   useCodexRouter: () => codex
 }))
 
+vi.mock('../hooks/useClaudeDesktopRouter', () => ({
+  useClaudeDesktopRouter: () => ({
+    library: { version: 1, profiles: [] },
+    saveDraft: vi.fn(),
+    removeProfile: vi.fn(),
+    status: {
+      supported: true,
+      revision: 'desktop-revision',
+      installed: true,
+      configured: false,
+      configPath: '/mock/Claude-3p/configLibrary/aionly.json',
+      mode: 'official',
+      models: [],
+      backups: []
+    },
+    busy: false,
+    refreshing: false,
+    failed: false,
+    refresh: vi.fn(),
+    apply: vi.fn(),
+    restoreOfficial: vi.fn(),
+    restoreBackup: vi.fn()
+  })
+}))
+
 describe('AgentRouterPage', () => {
+  it('shows installed Claude Desktop as recognized even without configuration', () => {
+    render(<AgentRouterPage />)
+    const entry = screen.getByRole('button', { name: /agentRouter.claudeDesktop.title/ })
+    expect(within(entry).getByText('agentRouter.detected')).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     const getComputedStyle = window.getComputedStyle.bind(window)
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => getComputedStyle(element))
@@ -108,6 +150,20 @@ describe('AgentRouterPage', () => {
       configurable: true,
       value: vi.fn().mockReturnValue({ matches: false, addListener: vi.fn(), removeListener: vi.fn() })
     })
+  })
+
+  it('opens the independent Claude Desktop direct-routing panel', async () => {
+    render(<AgentRouterPage />)
+    const targets = screen.getByTestId('agent-router-targets').querySelectorAll('button[aria-pressed]')
+    expect(targets[targets.length - 1]).toHaveTextContent('agentRouter.claudeDesktop.title')
+    fireEvent.click(screen.getByRole('button', { name: /agentRouter.claudeDesktop.title/ }))
+    expect(screen.getByTestId('claude-desktop-target-page')).toBeInTheDocument()
+    expect(screen.getByTestId('claude-desktop-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'agentRouter.claudeDesktop.apply' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'agentRouter.claudeDesktop.newProfile' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'agentRouter.claudeDesktop.newProfile' }))
+    expect(await screen.findByTestId('claude-desktop-route-form')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'agentRouter.codex.newProfile' })).not.toBeInTheDocument()
   })
 
   it('separates Agent routes and global configuration into tabs', () => {
@@ -125,7 +181,7 @@ describe('AgentRouterPage', () => {
     expect(screen.getByTestId('agent-router-targets')).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByTestId('workbuddy-target-page')).toHaveStyle({ overflow: 'hidden' })
     expect(screen.getByTestId('routes-panel')).toHaveStyle({ overflow: 'auto' })
-    expect(screen.getByText('agentRouter.detected')).toBeInTheDocument()
+    expect(screen.getAllByText('agentRouter.detected')).toHaveLength(2)
     expect(screen.queryByText('agentRouter.routeCount')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'agentRouter.apply' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('global-template-page')).not.toBeInTheDocument()
@@ -166,9 +222,10 @@ describe('AgentRouterPage', () => {
     expect(screen.getByTestId('claude-code-route-form')).toBeInTheDocument()
   })
 
-  it('shows profile-based target status as recognized or unrecognized only', () => {
+  it('does not recognize a profile target from residual configuration alone', () => {
     claudeCode.target = {
       targetId: 'claude-code',
+      installed: false,
       configPath: 'C:\\Users\\kongz\\.claude\\settings.json',
       exists: true,
       readable: true,
@@ -181,7 +238,7 @@ describe('AgentRouterPage', () => {
     const { unmount } = render(<AgentRouterPage />)
 
     const target = screen.getByRole('button', { name: /agentRouter.target.claudeCode.label/ })
-    expect(target).toHaveTextContent('agentRouter.detected')
+    expect(target).toHaveTextContent('agentRouter.notDetected')
     expect(target).not.toHaveTextContent('agentRouter.detection.needsAttention')
 
     unmount()
@@ -196,6 +253,46 @@ describe('AgentRouterPage', () => {
       managedEntryCount: 0,
       externalEntryCount: 0
     }
+  })
+
+  it('recognizes installed profile targets even before their config is created', () => {
+    const previousClaude = claudeCode.target
+    const previousCodex = codex.target
+    claudeCode.target = { ...previousClaude, installed: true, detectionState: 'notFound' }
+    codex.target = { ...previousCodex, installed: true, detectionState: 'notFound' }
+    const { unmount } = render(<AgentRouterPage />)
+    expect(screen.getByRole('button', { name: /agentRouter.target.claudeCode.label/ })).toHaveTextContent(
+      'agentRouter.detected'
+    )
+    expect(screen.getByRole('button', { name: /agentRouter.target.codex.label/ })).toHaveTextContent(
+      'agentRouter.detected'
+    )
+    unmount()
+    claudeCode.target = previousClaude
+    codex.target = previousCodex
+  })
+
+  it('does not recognize Codex from a malformed config', () => {
+    const previous = codex.target
+    codex.target = { ...previous, installed: false, detectionState: 'needsAttention' }
+    const { unmount } = render(<AgentRouterPage />)
+    expect(screen.getByRole('button', { name: /agentRouter.target.codex.label/ })).toHaveTextContent(
+      'agentRouter.notDetected'
+    )
+    unmount()
+    codex.target = previous
+  })
+
+  it('refreshes the login environment only for an explicit profile target refresh', () => {
+    codex.refresh.mockClear()
+    claudeCode.refresh.mockClear()
+    render(<AgentRouterPage />)
+    fireEvent.click(screen.getByRole('button', { name: /agentRouter.target.codex.label/ }))
+    fireEvent.click(screen.getByRole('button', { name: /agentRouter.refresh/ }))
+    expect(codex.refresh).toHaveBeenCalledWith(true)
+    fireEvent.click(screen.getByRole('button', { name: /agentRouter.target.claudeCode.label/ }))
+    fireEvent.click(screen.getByRole('button', { name: /agentRouter.refresh/ }))
+    expect(claudeCode.refresh).toHaveBeenCalledWith(true)
   })
 
   it('keeps a switch on every row, disables the active one, and applies after the overwrite reminder', () => {
