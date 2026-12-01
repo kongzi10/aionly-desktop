@@ -6,6 +6,7 @@ import { LOGO_URL } from '@shared/config/constant'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { AgentRouterService } from '../AgentRouterService'
+import { CodexAdapter } from '../CodexAdapter'
 import { RouteRecordStore } from '../RouteRecordStore'
 
 const model: AgentRouteModel = {
@@ -839,6 +840,37 @@ describe('AgentRouterService Codex routes', () => {
       authPath: selectedAuth,
       detectionState: 'detected'
     })
+  })
+
+  it('adds the selected model to a catalog without discarding existing entries or touching login', async () => {
+    await writeFile(
+      join(root, '.codex', 'models_cache.json'),
+      JSON.stringify({ models: [{ slug: 'existing-model', visibility: 'list' }] })
+    )
+    const profile = await service.saveCodexProfile('account-a', {
+      name: 'MiniMax',
+      accessMode: 'api',
+      apiKey: 'secret',
+      model: 'MiniMax-M3'
+    })
+    const snapshot = await service.inspectCodexTarget(configPath, authPath, 'account-a')
+    const preview = await service.previewCodexRoute(configPath, authPath, {
+      accountId: 'account-a',
+      profileId: profile.id,
+      expectedRevision: snapshot.revision!,
+      apiUrl: 'https://api.aionly.com/v1'
+    })
+    const result = await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    const parsed = new CodexAdapter().parseConfigToml(await readFile(configPath, 'utf8'))
+    const catalog = JSON.parse(await readFile(String(parsed.model_catalog_json), 'utf8'))
+    expect(catalog.models.map((model: { slug: string }) => model.slug)).toEqual(['existing-model', 'MiniMax-M3'])
+    expect(catalog.models[1]).toMatchObject({ slug: 'MiniMax-M3', visibility: 'list', supported_in_api: true })
+    await service.rollback('codex', configPath, result.backupId, result.revision)
+    expect(await readFile(configPath, 'utf8')).toBe('')
   })
 
   it('applies and rolls back routes without changing official login credentials', async () => {
