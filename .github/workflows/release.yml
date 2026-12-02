@@ -142,6 +142,7 @@ jobs:
         run: pnpm install --no-frozen-lockfile
         env:
           npm_config_msvs_version: 2022
+          npm_config_package_import_method: ${{ runner.os == 'Windows' && 'copy' || 'auto' }}
 
       - name: Switch flavor
         run: pnpm flavor:${{ steps.flavor.outputs.flavor }}
