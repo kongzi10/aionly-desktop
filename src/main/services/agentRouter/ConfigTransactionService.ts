@@ -51,9 +51,12 @@ interface ApplyRequest extends MutationRequest {
 interface RollbackRequest extends MutationRequest {
   backupId: string
   expectedAuthRevision?: string
+  /** Valid empty document used when restoring a backup made before the file existed. */
+  emptyBackupContent?: string
 }
 
 const revisionOf = (content: string): string => `sha256:${createHash('sha256').update(content).digest('hex')}`
+export const MISSING_CONFIG_REVISION = 'missing'
 
 /**
  * Tag written in front of every backup payload. Backups produced by other tools (or legacy
@@ -84,7 +87,7 @@ export class ConfigTransactionService {
       return { content, revision: revisionOf(content) }
     } catch (error) {
       if (options.allowMissing && (error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return { content: '', revision: revisionOf('') }
+        return { content: '', revision: MISSING_CONFIG_REVISION }
       }
       throw error
     }
@@ -144,7 +147,7 @@ export class ConfigTransactionService {
     }
     return this.apply({
       ...request,
-      serializedContent,
+      serializedContent: serializedContent || request.emptyBackupContent || '',
       authPath,
       serializedAuthContent: authPayload?.[0]?.content,
       expectedAuthRevision
@@ -213,7 +216,7 @@ export class ConfigTransactionService {
         snapshots
           .filter(({ target }) => replacedTargets.includes(target))
           .map(async ({ target, snapshot }) => {
-            if (snapshot.content === '' && request.allowMissing) {
+            if (snapshot.revision === MISSING_CONFIG_REVISION) {
               await this.fileOperations.rm(target, { force: true }).catch(() => undefined)
               return
             }
@@ -231,7 +234,7 @@ export class ConfigTransactionService {
     } catch (error) {
       await Promise.all(
         snapshots.map(async ({ target, snapshot }) => {
-          if (snapshot.content === '' && request.allowMissing) {
+          if (snapshot.revision === MISSING_CONFIG_REVISION) {
             await this.fileOperations.rm(target, { force: true }).catch(() => undefined)
             return
           }

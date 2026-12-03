@@ -16,6 +16,8 @@ vi.mock('../hooks/useAgentRouter', () => ({
   useAgentRouter: () => ({
     target: {
       targetId: 'workbuddy',
+      installed: true,
+      revision: 'sha256:test',
       detectionState: 'detected',
       exists: true,
       readable: true,

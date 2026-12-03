@@ -12,6 +12,30 @@ vi.mock('react-i18next', () => ({
 }))
 
 describe('TargetStatusCard', () => {
+  it('explains that a missing writable WorkBuddy config will be created', () => {
+    render(
+      <TargetStatusCard
+        target={{
+          targetId: 'workbuddy',
+          installed: true,
+          configPath: '/home/test/.workbuddy/models.json',
+          exists: false,
+          readable: false,
+          writable: true,
+          detectionState: 'notFound',
+          revision: 'sha256:missing',
+          managedEntryCount: 0,
+          externalEntryCount: 0,
+          issues: []
+        }}
+        onSelect={vi.fn()}
+        missingConfigWillBeCreated
+      />
+    )
+    expect(screen.getByText('agentRouter.configNotFoundDescription')).toBeInTheDocument()
+    expect(screen.queryByText('agentRouter.configNeedsAttention')).not.toBeInTheDocument()
+  })
+
   it('does not render the local WorkBuddy configuration path', () => {
     const target: TargetSnapshot = {
       targetId: 'workbuddy',

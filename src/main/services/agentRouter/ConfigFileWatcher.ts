@@ -8,6 +8,7 @@ type WatchDirectory = (
 
 export class ConfigFileWatcher {
   private watcher: FSWatcher | undefined
+  private watchedPath: string | undefined
   private timer: NodeJS.Timeout | undefined
 
   constructor(
@@ -15,6 +16,10 @@ export class ConfigFileWatcher {
     private readonly debounceMs = 200,
     private readonly createWatcher: WatchDirectory = watchDirectory
   ) {}
+
+  ensureWatching(filePath: string): boolean {
+    return this.watcher && this.watchedPath === filePath ? true : this.watch(filePath)
+  }
 
   watch(filePath: string): boolean {
     this.close()
@@ -28,6 +33,7 @@ export class ConfigFileWatcher {
         this.timer = setTimeout(this.onChange, this.debounceMs)
       })
       this.watcher.once('error', () => this.close())
+      this.watchedPath = filePath
       return true
     } catch {
       return false
@@ -39,5 +45,6 @@ export class ConfigFileWatcher {
     this.timer = undefined
     this.watcher?.close()
     this.watcher = undefined
+    this.watchedPath = undefined
   }
 }

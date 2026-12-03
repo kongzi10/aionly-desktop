@@ -34,6 +34,67 @@ describe('AgentRouterService WorkBuddy routes', () => {
 
   afterEach(async () => rm(root, { recursive: true, force: true }))
 
+  it('creates a missing config only on apply and can roll back to an empty model list', async () => {
+    configPath = join(root, '.workbuddy-ai', 'models.json')
+    await service.saveRouteModels('account-a', 'workbuddy', [model], 'overseas')
+    const snapshot = await service.inspectTarget('workbuddy', configPath, 'account-a', 'overseas')
+    expect(snapshot).toMatchObject({ exists: false, writable: true, issues: [] })
+    expect(snapshot.revision).toBeTruthy()
+    expect(await service.listAppliedWorkBuddyRoutes(configPath)).toEqual([])
+    const preview = await service.previewWorkBuddyRoutes(
+      configPath,
+      {
+        accountId: 'account-a',
+        expectedRevision: snapshot.revision!,
+        apiUrl: 'https://api.aionly.com/v1',
+        enabledRoutes: [{ modelId: model.modelId, credentialId: model.credentialId }],
+        resolvedCredentials: [{ credentialId: model.credentialId, value: 'sk-first' }]
+      },
+      'overseas'
+    )
+    await expect(readFile(configPath)).rejects.toMatchObject({ code: 'ENOENT' })
+    const result = await service.apply({
+      accountId: 'account-a',
+      previewToken: preview.previewToken,
+      expectedRevision: preview.expectedRevision
+    })
+    expect(JSON.parse(await readFile(configPath, 'utf8'))).toHaveLength(1)
+    await service.rollback('workbuddy', configPath, result.backupId, result.revision)
+    expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual([])
+  })
+
+  it.each(['', '[{"id":"external"}]'])('rejects a file created after a missing-config preview: %j', async (content) => {
+    await rm(configPath)
+    const snapshot = await service.inspectTarget('workbuddy', configPath)
+    const preview = await service.previewWorkBuddyRoutes(configPath, {
+      accountId: 'account-a',
+      expectedRevision: snapshot.revision!,
+      apiUrl: 'https://api.aionly.com/v1',
+      enabledRoutes: [],
+      resolvedCredentials: []
+    })
+    await writeFile(configPath, content)
+    await expect(
+      service.apply({
+        accountId: 'account-a',
+        previewToken: preview.previewToken,
+        expectedRevision: preview.expectedRevision
+      })
+    ).rejects.toMatchObject({ code: 'REVISION_CONFLICT' })
+    expect(await readFile(configPath, 'utf8')).toBe(content)
+  })
+
+  it('does not initialize an existing empty or malformed config', async () => {
+    for (const content of ['', '{invalid']) {
+      await writeFile(configPath, content)
+      expect(await service.inspectTarget('workbuddy', configPath)).toMatchObject({
+        exists: true,
+        writable: false,
+        detectionState: 'needsAttention'
+      })
+    }
+  })
+
   it('lists every WorkBuddy model for overwrite detection', async () => {
     await writeFile(
       configPath,

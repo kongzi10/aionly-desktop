@@ -19,7 +19,7 @@ export const TargetStatusCard = ({
   const { t } = useTranslation()
   const ready = Boolean(target?.detectionState === 'detected' && target.exists && target.readable && target.writable)
   const profileTarget = target?.targetId === 'codex' || target?.targetId === 'claude-code'
-  const willCreateConfig = missingConfigWillBeCreated && target?.detectionState === 'notFound'
+  const willCreateConfig = missingConfigWillBeCreated && target?.detectionState === 'notFound' && target.writable
   const tone: Tone = ready ? 'success' : willCreateConfig ? 'neutral' : 'warning'
 
   return (
@@ -49,9 +49,7 @@ export const TargetStatusCard = ({
           </span>
         ) : null}
         {profileTarget ? <ConfigPath title={target.configPath}>{target.configPath}</ConfigPath> : null}
-        {profileTarget && target.installed === false ? (
-          <Notice>{t('agentRouter.installationNotDetectedDescription')}</Notice>
-        ) : null}
+        {target?.installed === false ? <Notice>{t('agentRouter.installationNotDetectedDescription')}</Notice> : null}
       </Copy>
       {ready && showEntryCounts ? (
         <Facts>

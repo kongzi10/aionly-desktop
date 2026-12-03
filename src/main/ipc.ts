@@ -300,8 +300,14 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
   ipcMain.handle(
     IpcChannel.AgentRouter_InspectTarget,
     async (_, targetId: AgentRouterTargetId, accountId?: string, refreshEnvironment = false) => {
-      if (targetId === 'workbuddy')
-        return getAgentRouter().inspectTarget('workbuddy', workBuddyConfigPath, accountId, workBuddyEdition)
+      if (targetId === 'workbuddy') {
+        workBuddyConfigWatcher.ensureWatching(workBuddyConfigPath)
+        const [snapshot, installed] = await Promise.all([
+          getAgentRouter().inspectTarget('workbuddy', workBuddyConfigPath, accountId, workBuddyEdition),
+          detectTargetInstallation('workbuddy')
+        ])
+        return { ...snapshot, installed }
+      }
       if (targetId === 'claude-code' || targetId === 'codex') {
         const previousClaudeCodePath = profileConfigPaths.claudeCode
         const previousCodexPath = profileConfigPaths.codex

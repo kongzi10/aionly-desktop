@@ -29,6 +29,22 @@ vi.mock('node:fs/promises', () => ({ access: mocks.access, readdir: mocks.readdi
 vi.mock('node:fs', async () => ({ constants: (await vi.importActual<typeof FileSystem>('node:fs')).constants }))
 
 describe('profile target installation', () => {
+  it('recognizes Windows WorkBuddy using existing executable paths', async () => {
+    mocks.win = true
+    mocks.execute.mockResolvedValue('D:\\Apps\\WorkBuddy\\WorkBuddy.exe\r\n')
+    expect(await detectTargetInstallation('workbuddy')).toBe(true)
+    expect(mocks.stat).toHaveBeenCalledWith('D:\\Apps\\WorkBuddy\\WorkBuddy.exe')
+    mocks.stat.mockRejectedValue(new Error('removed'))
+    expect(await detectTargetInstallation('workbuddy')).toBe(false)
+  })
+
+  it('recognizes a macOS WorkBuddy bundle by its declared name', async () => {
+    mocks.mac = true
+    mocks.execute.mockResolvedValue('WorkBuddy')
+    expect(await detectTargetInstallation('workbuddy')).toBe(true)
+    mocks.execute.mockResolvedValue('OtherApp')
+    expect(await detectTargetInstallation('workbuddy')).toBe(false)
+  })
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.mac = false

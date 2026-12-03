@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { isMac, isWin } from '@main/constant'
 import { executeCommand, findExecutableInEnv } from '@main/utils/process'
 
-type ProfileTargetId = 'codex' | 'claude-code' | 'claude-desktop'
+type ProfileTargetId = 'codex' | 'claude-code' | 'claude-desktop' | 'workbuddy'
 
 const CODEX_BUNDLE_IDS = ['com.openai.codex', 'com.openai.codex.beta']
 
@@ -68,6 +68,42 @@ async function codexAppInstalled(): Promise<boolean> {
 }
 
 export async function detectTargetInstallation(targetId: ProfileTargetId): Promise<boolean> {
+  if (targetId === 'workbuddy') {
+    if (isWin) {
+      const paths = await executeCommand(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match '^WorkBuddy(?:\\s|$)' -and $_.Publisher -match '^Tencent' } | ForEach-Object { if ($_.DisplayIcon) { ($_.DisplayIcon -replace ',\\s*\\d+$','').Trim('"') }; if ($_.InstallLocation) { Join-Path $_.InstallLocation 'WorkBuddy.exe' } }`
+        ],
+        { capture: true, timeout: 5000 }
+      ).catch(() => '')
+      for (const candidate of paths
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)) {
+        if (
+          await stat(candidate)
+            .then((details) => details.isFile())
+            .catch(() => false)
+        )
+          return true
+      }
+    }
+    if (isMac) {
+      for (const folder of ['/Applications', join(homedir(), 'Applications')]) {
+        const name = await executeCommand(
+          '/usr/bin/plutil',
+          ['-extract', 'CFBundleName', 'raw', '-o', '-', join(folder, 'WorkBuddy.app', 'Contents', 'Info.plist')],
+          { capture: true, timeout: 5000 }
+        ).catch(() => '')
+        if (name.trim() === 'WorkBuddy') return true
+      }
+    }
+    return false
+  }
   if (targetId === 'claude-desktop') {
     if (isWin) {
       const query = async (command: string) =>

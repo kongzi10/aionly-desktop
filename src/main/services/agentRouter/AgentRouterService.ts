@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { access, readFile, stat } from 'node:fs/promises'
+import { access, constants, readFile, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { executeCommand, findExecutableInEnv } from '@main/utils/process'
@@ -38,7 +38,7 @@ import { ClaudeCodeAdapter } from './ClaudeCodeAdapter'
 import { ClaudeCodeProfileStore } from './ClaudeCodeProfileStore'
 import { CodexAdapter } from './CodexAdapter'
 import { CodexProfileStore } from './CodexProfileStore'
-import { ConfigTransactionService } from './ConfigTransactionService'
+import { ConfigTransactionService, MISSING_CONFIG_REVISION } from './ConfigTransactionService'
 import { GlobalRouteTemplateStore } from './GlobalRouteTemplateStore'
 import { PreviewTokenStore } from './PreviewTokenStore'
 import { RouteRecordStore } from './RouteRecordStore'
@@ -773,16 +773,31 @@ export class AgentRouterService {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       if (code === 'ENOENT') {
+        const snapshot = await this.transaction.readSnapshot(normalizedPath, { allowMissing: true })
+        let directory = dirname(normalizedPath)
+        let writable = false
+        while (true) {
+          try {
+            await access(directory, constants.W_OK)
+            writable = true
+            break
+          } catch (directoryError) {
+            const parent = dirname(directory)
+            if ((directoryError as NodeJS.ErrnoException).code !== 'ENOENT' || parent === directory) break
+            directory = parent
+          }
+        }
         return {
           targetId: 'workbuddy',
           configPath: normalizedPath,
           exists: false,
           readable: false,
-          writable: false,
+          writable,
           detectionState: 'notFound',
+          revision: snapshot.revision,
           managedEntryCount: 0,
           externalEntryCount: 0,
-          issues: ['targetNotWritable']
+          issues: writable ? [] : ['targetNotWritable']
         }
       }
       if (error instanceof AgentRouterError) {
@@ -860,7 +875,7 @@ export class AgentRouterService {
   }
 
   async listAppliedWorkBuddyRoutes(configPath: string): Promise<RedactedTargetEntry[]> {
-    const snapshot = await this.transaction.readSnapshot(resolve(configPath))
+    const snapshot = await this.readWorkBuddySnapshot(resolve(configPath))
     return this.adapter
       .parse(snapshot.content)
       .entries.map(({ value }) => value)
@@ -880,7 +895,7 @@ export class AgentRouterService {
       throw new AgentRouterError('INVALID_REQUEST', 'Invalid WorkBuddy preview request')
     }
     const normalizedPath = resolve(configPath)
-    const snapshot = await this.transaction.readSnapshot(normalizedPath)
+    const snapshot = await this.readWorkBuddySnapshot(normalizedPath)
     if (snapshot.revision !== request.expectedRevision)
       throw new AgentRouterError('REVISION_CONFLICT', 'Target changed')
     const config = await this.routes.getRouteConfig(request.accountId, 'workbuddy', edition)
@@ -921,6 +936,7 @@ export class AgentRouterService {
       targetId: 'workbuddy',
       configPath: normalizedPath,
       serializedContent: this.adapter.serialize(entries),
+      allowMissing: true,
       counts,
       verify: (content) => this.adapter.parse(content)
     }
@@ -990,6 +1006,7 @@ export class AgentRouterService {
       configPath,
       backupId,
       expectedRevision,
+      emptyBackupContent: targetId === 'workbuddy' ? '[]\n' : undefined,
       verify: (content, authContent) => {
         if (targetId === 'codex') {
           this.codexAdapter.parseConfigToml(content)
@@ -1003,6 +1020,11 @@ export class AgentRouterService {
         this.adapter.parse(content)
       }
     })
+  }
+
+  private async readWorkBuddySnapshot(configPath: string) {
+    const snapshot = await this.transaction.readSnapshot(configPath, { allowMissing: true })
+    return { ...snapshot, content: snapshot.revision === MISSING_CONFIG_REVISION ? '[]' : snapshot.content }
   }
 
   private async findManagedEntryIds(

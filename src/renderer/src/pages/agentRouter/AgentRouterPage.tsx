@@ -70,8 +70,8 @@ const AgentRouterPage = () => {
       id: 'workbuddy' as TargetId,
       label: t('agentRouter.target.workbuddy.label'),
       logo: workbuddyLogo,
-      chip: (router.target?.detectionState === 'detected' ? 'success' : 'muted') as ChipTone,
-      status: router.target?.detectionState === 'detected' ? t('agentRouter.detected') : t('agentRouter.notDetected'),
+      chip: (router.target?.installed ? 'success' : 'muted') as ChipTone,
+      status: router.target?.installed ? t('agentRouter.detected') : t('agentRouter.notDetected'),
       meta: (
         <>
           <span>{t('agentRouter.routes')}</span>
@@ -311,7 +311,7 @@ const AgentRouterPage = () => {
                       </EditionOption>
                     </EditionSwitch>
                   </PaneHeader>
-                  <TargetStatusCard target={router.target} onSelect={router.selectConfig} />
+                  <TargetStatusCard target={router.target} onSelect={router.selectConfig} missingConfigWillBeCreated />
                   <ScrollArea data-testid="routes-panel">
                     <RouteList
                       routes={router.routes}
@@ -324,7 +324,7 @@ const AgentRouterPage = () => {
                       onRevealCredential={router.revealAgentRouteCredential}
                       onEnabledChange={(route, enabled) => void router.setRouteEnabled(route, enabled)}
                       busy={router.busy}
-                      routeTogglesDisabled={router.target?.detectionState !== 'detected'}
+                      routeTogglesDisabled={!router.target?.writable || !router.target?.revision}
                     />
                   </ScrollArea>
                 </Main>
