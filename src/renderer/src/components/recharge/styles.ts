@@ -80,7 +80,8 @@ export const CoinItem = styled.div<{ $checked: boolean }>`
   height: 40px;
   padding: 0 22px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--color-status-warning) 12%, transparent);
+  background: ${({ $checked }) =>
+    `color-mix(in srgb, var(--color-status-warning) ${$checked ? 24 : 12}%, transparent)`};
   border: 1px solid transparent;
   cursor: pointer;
   user-select: none;
@@ -88,7 +89,8 @@ export const CoinItem = styled.div<{ $checked: boolean }>`
   &:hover {
     filter: brightness(0.98);
   }
-  border-color: ${({ $checked }) => ($checked ? 'var(--color-status-warning)' : 'transparent')};
+  border-color: ${({ $checked }) =>
+    $checked ? 'var(--color-status-warning)' : 'color-mix(in srgb, var(--color-status-warning) 35%, transparent)'};
   .cicon {
     width: 18px;
     height: 18px;
@@ -296,14 +298,15 @@ export const PayItem = styled.div<{ $checked: boolean }>`
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-background);
-    border: 1px solid var(--color-border);
+    background: ${({ $checked }) =>
+      $checked ? 'color-mix(in srgb, var(--color-primary) 14%, var(--color-background))' : 'var(--color-background)'};
+    border: 1px solid var(--color-text-3);
     border-radius: 6px;
     width: 140px;
     height: 56px;
     box-sizing: border-box;
     flex-shrink: 0;
-    transition: border-color 0.2s;
+    transition: border-color 0.2s, background 0.2s;
     ${({ $checked }) => ($checked ? `border-color: var(--color-primary);` : '')}
     &::after {
       content: '✓';
@@ -324,7 +327,7 @@ export const PayItem = styled.div<{ $checked: boolean }>`
   .logo {
     display: inline-flex;
     align-items: center;
-    background: ${({ $checked }) => ($checked ? 'var(--color-primary)' : '#101828')};
+    background: #101828;
     color: #fff;
     padding: 6px 14px;
     border-radius: 4px;
@@ -344,6 +347,10 @@ export const PayItem = styled.div<{ $checked: boolean }>`
       font-style: italic;
       letter-spacing: 1px;
       padding: 7px 16px;
+    }
+    body[theme-mode='dark'] & {
+      background: #fff;
+      color: #101828;
     }
   }
 `
