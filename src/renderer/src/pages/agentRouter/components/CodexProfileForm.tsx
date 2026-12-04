@@ -117,6 +117,14 @@ export const CodexProfileForm = ({
       <Field label={t('agentRouter.modelId')}>
         <Select
           mode="multiple"
+          maxTagCount="responsive"
+          maxTagPlaceholder={(omittedValues) => (
+            <Tooltip
+              title={omittedValues.map(({ value }) => <div key={value}>{value}</div>)}
+              getPopupContainer={getModalPopupContainer}>
+              <span>+{omittedValues.length}</span>
+            </Tooltip>
+          )}
           aria-label={t('agentRouter.modelId')}
           value={selectedModels}
           options={modelOptions}
@@ -185,8 +193,12 @@ const Panel = styled.div`
   gap: 10px;
 
   .ant-select {
-    height: 32px;
     width: 100%;
+    min-height: 32px;
+  }
+
+  .ant-select-single {
+    height: 32px;
   }
 `
 const Field = styled(Form.Item)`

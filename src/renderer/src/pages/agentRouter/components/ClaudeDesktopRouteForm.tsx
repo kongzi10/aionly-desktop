@@ -3,7 +3,7 @@ import {
   isClaudeDesktopModel,
   type SaveClaudeDesktopProfileRequest
 } from '@shared/agentRouter'
-import { Button, Form, Input, Select } from 'antd'
+import { Button, Form, Input, Select, Tooltip } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
@@ -80,6 +80,14 @@ export const ClaudeDesktopRouteForm = ({
       <Field label={t('agentRouter.claudeDesktop.models')}>
         <Select
           mode="multiple"
+          maxTagCount="responsive"
+          maxTagPlaceholder={(omittedValues) => (
+            <Tooltip
+              title={omittedValues.map(({ value, label }) => <div key={value}>{label}</div>)}
+              getPopupContainer={getModalPopupContainer}>
+              <span>+{omittedValues.length}</span>
+            </Tooltip>
+          )}
           aria-label={t('agentRouter.claudeDesktop.models')}
           value={models}
           onChange={setSelectedModels}
