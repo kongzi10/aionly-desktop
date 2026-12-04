@@ -1855,6 +1855,9 @@
     "error": "錯誤",
     "errors": {
       "create_message": "無法建立訊息",
+      "network_error": "網路異常，請檢查網路後重試",
+      "request_timeout": "請求逾時，請稍後重試",
+      "server_error": "服務異常，請稍後重試",
       "validation": "驗證失敗"
     },
     "expand": "展開",
@@ -2618,6 +2621,99 @@
     "ok": "確定",
     "tip": "溫馨提示",
     "title": "退出登錄"
+  },
+  "membership": {
+    "benefit": {
+      "empty": "暫無會員專享模型",
+      "free": "免費",
+      "models_title": "會員專享模型如下：",
+      "sub": "享受會員專享模型的使用權",
+      "title": "會員權益"
+    },
+    "disclaimer": {
+      "agree": "我已閱讀並同意",
+      "error": "協議內容加載失敗，請稍後重試",
+      "kicker": "AIONLY MEMBERSHIP",
+      "loading": "正在加載協議內容…",
+      "retry": "重新加載",
+      "step": "第 1 步 / 共 2 步：閱讀並同意聲明",
+      "title": "免 責 聲 明"
+    },
+    "external": {
+      "back": "返回繼續購買",
+      "check_timeout": "已停止自動查詢，付款完成後可點擊下方按鈕手動查詢到賬狀態。",
+      "checking": "正在自動查詢到賬狀態，付款完成後會員權益將自動生效。",
+      "done": "完成",
+      "manual_check": "查詢到賬狀態",
+      "order_no": "訂單號：",
+      "paid_tip": "已確認到賬，會員權益已生效",
+      "tip": "請在下方支付頁面完成付款，完成付款後會員權益將自動生效。如付款遇到問題請發起工單或聯繫在線客服諮詢。"
+    },
+    "footer": {
+      "agree": "我已閱讀並同意",
+      "agreement": "《免責協議》",
+      "confirm": "確認充值",
+      "confirm_sub": "(支付後可開發票)",
+      "fee_tip": "(包含服務費)",
+      "total": "合計金額："
+    },
+    "info": {
+      "active": "會員有效期：<date>{{date}}</date> 到期，購後有效期將延長",
+      "expired": "會員有效期：<date>{{date}}</date> 已到期，購後有效期將延長",
+      "none": "開通會員立享會員權益"
+    },
+    "notify": {
+      "pay_success_body": "會員已開通，專享模型權益已生效。",
+      "pay_success_title": "會員開通成功"
+    },
+    "pay": {
+      "label": "支付平台：",
+      "sunrate": "第三方支付",
+      "wx": "微信支付",
+      "zfb": "支付寶"
+    },
+    "plan": {
+      "empty": "暫無可購買的會員套餐",
+      "tag": "低至{{price}}每月",
+      "title": "會員套餐"
+    },
+    "tip": {
+      "hint": "充值成功後不支持退款，請閱讀",
+      "item1": "1、會員開通僅支持現金支付，支付成功後，點擊 <refresh>刷新</refresh> 可更新會員到期時間，發票開具詳情請前往官網控制台 “財務中心-發票管理” 查看；",
+      "item2": "2、會員一旦充值成功後，將不支持任何形式的退款；開通會員僅限支持調用會員模型，請求費用依舊按賬單進行金幣扣除，請知悉。",
+      "item3": "3、歷史充值訂單請前往官網控制台 “訂單管理-會員訂單” 查看，如有其他疑問，請聯繫客服諮詢；",
+      "item4": "4、會員期間可以使用專享模型包含但不限於低價模型、免費模型、解憂模型、浪漫模型等使用權，會員過期後將不可使用。",
+      "notice_close": "關閉購買須知",
+      "notice_title": "《購買須知》",
+      "title": "溫馨提示"
+    },
+    "toast": {
+      "create_failed": "充值失敗，請稍後重試",
+      "not_allowed": "當前賬號暫不支持在線充值",
+      "open_failed": "打開支付頁面失敗",
+      "order_created": "訂單生成成功",
+      "pay_pending": "暫未查詢到支付結果，請稍後再試",
+      "pay_query_failed": "查詢支付結果失敗",
+      "profile_failed": "獲取賬戶信息失敗，請稍後重試",
+      "refreshed": "會員狀態已刷新",
+      "select_pay": "請選擇支付方式",
+      "select_plan": "請選擇充值套餐",
+      "wx_qr_failed": "獲取支付二維碼失敗"
+    },
+    "wx": {
+      "amount": "支付金額：",
+      "close": "關閉",
+      "countdown_prefix": "請在倒計時",
+      "countdown_suffix": "前完成支付，超時二維碼失效",
+      "create_time": "創建時間：",
+      "expired": "該二維碼已失效，請重新發起充值請求",
+      "manual_check": "我已完成支付",
+      "order_no": "交易單號：",
+      "paid_tip": "會員權益已生效，可關閉此窗口",
+      "paid_title": "支付成功",
+      "scan_tip": "請使用微信掃描下方二維碼完成支付",
+      "submit_ok": "提交成功，請盡快完成付款！"
+    }
   },
   "memory": {
     "actions": "操作",
@@ -3456,6 +3552,9 @@
         "not_found": "OCR 提供者不存在",
         "update_failed": "更新設定失敗"
       },
+      "system": {
+        "language_unavailable": "系統 OCR 不可用：Windows 未安裝所選語言的 OCR 元件。請在 Windows 設定 → 時間和語言 → 語言和地區 中為該語言安裝「光學字元辨識」元件；或在 設定 → 文件處理 → OCR 服務 → 系統 OCR 中調整語言順序（僅第一個語言生效）/清空語言清單；也可改用其他 OCR 提供者。"
+      },
       "unknown": "OCR 過程發生錯誤"
     },
     "file": {
@@ -4048,6 +4147,106 @@
     "zhinao": "360 智腦",
     "zhipu": "智譜開放平台"
   },
+  "recharge": {
+    "back": "返回繼續儲值",
+    "coin_unit": "金幣",
+    "coupon": {
+      "after_receive": "{{start}} - 領取後30天",
+      "code_prefix": "券編號：",
+      "collapse": "全部收起",
+      "expand": "全部展開",
+      "no_threshold": "無門檻",
+      "permanent": "永久有效",
+      "range": "{{start}} - {{end}}",
+      "threshold": "滿{{threshold}}立減{{par}}",
+      "tip": "帳戶存在代金券，請勾選後使用"
+    },
+    "custom_placeholder": "其他數量",
+    "custom_suffix": "金幣",
+    "direct": {
+      "confirm": "確定",
+      "content": "您已付款完成，如付款遇到問題請發起工單或聯絡線上客服諮詢。",
+      "order_no": "訂單號：",
+      "title": "溫馨提示"
+    },
+    "external": {
+      "check_timeout": "已停止自動查詢，付款完成後可點擊下方按鈕手動查詢到帳狀態。",
+      "checking": "正在自動查詢到帳狀態，付款完成後餘額將自動重新整理。",
+      "close": "我已完成付款",
+      "done": "完成",
+      "manual_check": "查詢到帳狀態",
+      "order_no": "訂單號：",
+      "paid_tip": "已確認到帳，餘額已重新整理",
+      "refresh": "重新整理餘額",
+      "tip": "請在下方付款頁面完成付款，完成付款後餘額將自動重新整理。如付款遇到問題請發起工單或聯絡線上客服諮詢。",
+      "title": "請在付款頁面完成付款"
+    },
+    "footer": {
+      "confirm": "確認儲值",
+      "confirm_sub": "(付款後可開發票)",
+      "fee_tip": "(第三方支付通道存在服務費，實際付款金額以付款頁面為準)",
+      "gold": "金幣數量：",
+      "total": "合計金額："
+    },
+    "label": {
+      "amount": "儲值額度：",
+      "coupon": "代金券：",
+      "custom": "自訂額度：",
+      "pay": "付款平台："
+    },
+    "notify": {
+      "pay_success_body": "儲值金額已到帳，餘額已更新。",
+      "pay_success_title": "儲值付款成功"
+    },
+    "pay": {
+      "paypal": "PayPal",
+      "sunrate": "第三方支付",
+      "wx": "微信支付",
+      "zfb": "支付寶"
+    },
+    "result": {
+      "tip_title": "提示"
+    },
+    "title": "帳戶儲值",
+    "toast": {
+      "auto_best": "已自動選取最優代金券",
+      "below_par": "合計金額不能低於代金券面額",
+      "create_failed": "儲值失敗，請稍後重試",
+      "diff_activity": "不同活動不可疊加使用",
+      "exchange_failed": "金額換算失敗，請重試",
+      "invalid_amount": "請輸入有效的金額（大於等於0）",
+      "load_failed": "載入儲值資訊失敗，請稍後重試",
+      "need_amount": "填寫、選擇有效金額",
+      "no_overlay": "目前代金券不可與其他代金券多張疊加使用",
+      "not_allowed": "目前帳戶暫不支援線上儲值",
+      "open_failed": "開啟付款頁面失敗",
+      "order_created": "訂單產生成功",
+      "pay_later_user": "您好，您為平台的後付使用者，暫不支援主動發起儲值，如有疑問請聯絡您的客戶經理",
+      "pay_pending": "暫未查詢到付款結果，請稍後再試",
+      "pay_query_failed": "查詢付款結果失敗",
+      "pay_success": "付款成功",
+      "select_amount": "請選擇儲值金額",
+      "select_pay": "請選擇付款方式",
+      "threshold": "未達到代金券門檻",
+      "wx_qr_failed": "取得付款二維碼失敗",
+      "zero_amount": "目前金額已經是0金幣，無需使用代金券"
+    },
+    "wx": {
+      "amount": "付款金額：",
+      "close": "關閉",
+      "countdown_prefix": "請在倒數",
+      "countdown_suffix": "前完成付款，逾時二維碼失效",
+      "create_time": "建立時間：",
+      "expired": "該二維碼已失效，請重新發起儲值請求",
+      "manual_check": "我已完成付款",
+      "order_no": "交易單號：",
+      "paid_tip": "餘額已重新整理，可關閉此視窗",
+      "paid_title": "付款成功",
+      "scan_tip": "請使用微信掃描下方二維碼完成付款",
+      "submit_ok": "提交成功，請儘快完成付款！",
+      "title": "微信掃碼付款"
+    }
+  },
   "restore": {
     "confirm": {
       "button": "選擇備份檔案",
@@ -4288,6 +4487,20 @@
     "max_models_free": "群聊最多支持選擇 2 個模型，開通會員可選擇 4 個",
     "max_models_member": "群聊最多支持選擇 4 個模型",
     "minimum_models": "群聊至少需要選擇兩個模型",
+    "popup": {
+      "batch_role": "批次設定角色",
+      "empty_members": "尚未選擇成員，從左側挑選模型",
+      "pinned": "已選",
+      "selected_count": "已選成員 {{count}}/{{max}}",
+      "subtitle": "為話題挑選模型，並可為每位成員綁定角色",
+      "title": "選擇群聊成員"
+    },
+    "role": {
+      "default": "預設角色",
+      "empty": "無相符角色",
+      "search_placeholder": "搜尋角色",
+      "select": "選擇角色"
+    },
     "title": "群聊",
     "welcome": "準備好開始了嗎？"
   },
@@ -4518,6 +4731,13 @@
         "title": "功能視窗"
       }
     }
+  },
+  "session": {
+    "clientDisabled": "登入失敗，請稍後重試",
+    "expired": "登入已過期，請重新登入",
+    "expiringLessThanMinute": "登入即將過期（不足 1 分鐘），請及時重新登入",
+    "expiringSoon": "登入即將過期（剩餘 {{minutes}} 分鐘），請及時重新登入",
+    "reloginNow": "重新登入"
   },
   "settings": {
     "about": {
@@ -6404,7 +6624,7 @@
         },
         "system": {
           "win": {
-            "langs_tooltip": "仰賴 Windows 提供的服務，需要在系統中下載語言套件，才能支援相關語言。"
+            "langs_tooltip": "仰賴 Windows 提供的服務，需要在系統中下載語言套件，才能支援相關語言。僅清單中第一個語言生效；未安裝對應 OCR 元件的語言會自動降級。"
           }
         },
         "tesseract": {

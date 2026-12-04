@@ -2,6 +2,7 @@ import { EyeInvisibleOutlined, EyeTwoTone } from '@ant-design/icons'
 import { loggerService } from '@logger'
 import { captchaEnabledApi, loginApi } from '@renderer/api/login'
 import i18n from '@renderer/i18n'
+import { recordLogin } from '@renderer/services/SessionService'
 import { Form, type FormProps, Input } from 'antd'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import styled from 'styled-components'
@@ -140,6 +141,7 @@ export const AccountLogin = ({ ref, ...props }: AccountLoginProps) => {
       const { data } = await loginApi(updatedForm)
       if (data && data.access_token) {
         localStorage.setItem('token', data.access_token)
+        recordLogin(data)
         await props.onSuccess?.(updatedForm.username)
       }
     } catch (error: any) {

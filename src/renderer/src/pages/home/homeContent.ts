@@ -1,3 +1,5 @@
+import { USER_UI_HOST } from '@shared/config/constant'
+
 export type PushType = 'top_loop' | 'cartoon' | 'avatar_overlay'
 
 export type HomePushItem = {
@@ -10,7 +12,14 @@ export type HomePushItem = {
   buttonUrl?: string
 }
 
-export type HomeContentAction = { type: 'route' | 'url'; target: string }
+// 充值页链接识别：官网充值页 `${USER_UI_HOST}/recharge`，或登录中转形态
+// `${USER_UI_HOST}/login?redirect=/recharge`（与 utils/oauth providerCharge('aionly') 同源）
+const RECHARGE_PATH = '/recharge'
+const RECHARGE_REDIRECT_PARAM = 'redirect'
+// 官网站点 origin（协议 + 域名 + 端口），充值页链接只认本站
+const RECHARGE_ORIGIN = new URL(USER_UI_HOST).origin
+
+export type HomeContentAction = { type: 'route' | 'url'; target: string } | { type: 'recharge' }
 
 const INTERNAL_ROUTES = new Set([
   '/chat',
@@ -31,11 +40,18 @@ export function resolveHomeContentAction(buttonUrl: unknown): HomeContentAction 
   if (INTERNAL_ROUTES.has(target)) return { type: 'route', target }
   try {
     const url = new URL(target)
-    if (url.protocol === 'https:') return { type: 'url', target: url.href }
+    if (url.protocol !== 'https:') return null
+    // 充值页链接 → 桌面端原生充值弹窗（不再用系统浏览器打开网站）；
+    // 仅识别本站（USER_UI_HOST 同源）地址，避免第三方站点的同名路径被误拦截
+    if (url.origin === RECHARGE_ORIGIN) {
+      if (url.pathname === RECHARGE_PATH || url.searchParams.get(RECHARGE_REDIRECT_PARAM) === RECHARGE_PATH) {
+        return { type: 'recharge' }
+      }
+    }
+    return { type: 'url', target: url.href }
   } catch {
     return null
   }
-  return null
 }
 
 export function normalizePushList(response: unknown, pushType: PushType): HomePushItem[] {

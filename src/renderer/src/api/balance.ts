@@ -1,12 +1,21 @@
 import http from '@renderer/utils/request'
 
 export const addRecharge = (params) => {
-  return http.post(`/money/recharge/addRecharge`, params, { cancel: false, headers: { isEncrypt: true } })
+  // showError:false — 下单失败由 useRecharge 提取后端 msg 统一 toast，避免请求层重复弹原始错误
+  return http.post(`/money/recharge/addRecharge`, params, {
+    cancel: false,
+    headers: { isEncrypt: true },
+    showError: false
+  })
 }
 
 //直接充值
 export const addDirectRecharge = (params) => {
-  return http.post(`/money/recharge/addDirectRecharge`, params, { cancel: false, headers: { isEncrypt: true } })
+  return http.post(`/money/recharge/addDirectRecharge`, params, {
+    cancel: false,
+    headers: { isEncrypt: true },
+    showError: false
+  })
 }
 
 export const returnUrl = (params) => {
@@ -14,7 +23,7 @@ export const returnUrl = (params) => {
 }
 
 export const queryMoneyConfig = (params = {}) => {
-  return http.post(`/money/recharge/queryMoneyConfig`, params, { cancel: false })
+  return http.post(`/money/recharge/queryMoneyConfig`, params, { cancel: false, showError: false })
 }
 
 export const tradeQuery = (params) => {
@@ -22,7 +31,7 @@ export const tradeQuery = (params) => {
 }
 
 export const exchange = (params) => {
-  return http.get(`/money/recharge/exchange`, params, { cancel: false })
+  return http.get(`/money/recharge/exchange`, params, { cancel: false, showError: false })
 }
 
 export const getMoneyRechargeList = (params) => {
@@ -114,16 +123,23 @@ export const listVoiceByModelId = (params) => {
 }
 
 export const savePendingPaymentOrder = (id, cancelType) => {
-  return http.get(`/money/moneyConsumption/savePendingPaymentOrder?id=${id}&cancelType=${cancelType}`, {
-    cancel: false
-  })
+  return http.get(
+    `/money/moneyConsumption/savePendingPaymentOrder?id=${id}&cancelType=${cancelType}`,
+    {},
+    {
+      cancel: false
+    }
+  )
 }
 
 export const wxRechargeInquiry = (orderNumMy) => {
-  return http.get(`/money/recharge/wxRechargeInquiry?orderNumMy=${orderNumMy}`, { cancel: false })
+  // 轮询接口：失败静默重试，不弹全局错误。
+  // 配置必须走第三个参数（_object），否则会被 get(url, params, _object) 当成 params，
+  // 导致 cancel:false 失效——轮询请求进入 axiosCanceler，同 key 请求在慢网络下会被互相 abort。
+  return http.get(`/money/recharge/wxRechargeInquiry?orderNumMy=${orderNumMy}`, {}, { cancel: false, showError: false })
 }
 export const wxRechargeWx = (orderNumMy) => {
-  return http.get(`/money/moneyWxpay/wxRechargeWx?orderNumMy=${orderNumMy}`, { cancel: false })
+  return http.get(`/money/moneyWxpay/wxRechargeWx?orderNumMy=${orderNumMy}`, {}, { cancel: false, showError: false })
 }
 
 export const wxRechargeComsumption = (orderNumMy) => {
@@ -146,16 +162,16 @@ export const getUseFirstPrice = () => {
 }
 
 export const capture = (token, PayerID) => {
-  return http.get(`/money/recharge/paypalCapture?token=${token}&PayerID=${PayerID}`, { cancel: false })
+  return http.get(`/money/recharge/paypalCapture?token=${token}&PayerID=${PayerID}`, {}, { cancel: false })
 }
 export const paypalStatus = (token) => {
-  return http.get(`/money/recharge/paypalStatus?token=${token}`, { cancel: false })
+  return http.get(`/money/recharge/paypalStatus?token=${token}`, {}, { cancel: false })
 }
 export const paypalCancel = (token) => {
-  return http.get(`/money/recharge/paypalCancel?token=${token}`, { cancel: false })
+  return http.get(`/money/recharge/paypalCancel?token=${token}`, {}, { cancel: false })
 }
 export const currency = (cny) => {
-  return http.get(`/money/recharge/currency?cny=${cny}`, { cancel: false })
+  return http.get(`/money/recharge/currency?cny=${cny}`, {}, { cancel: false })
 }
 
 export const checkModelUserDisable = (modelId) => {
@@ -167,6 +183,39 @@ export const getMemberStatus = () => {
   return http.get(`bus/userInfo/getMemberStatus`, {}, { cancel: false })
 }
 
+/** 会员专享模型项（getMemBerModelList 返回 data[] 元素） */
+export interface MemberModelItem {
+  modelName: string
+  /** '1' 免费模型 */
+  freeFlag?: string
+  [key: string]: any
+}
+
+/** 会员套餐配置项（getMemberConfigList 返回 data[] 元素） */
+export interface MemberConfigItem {
+  id?: string | number
+  /** '1' 月付 / '2' 季付 / '3' 年付 */
+  memberType: string
+  memberName: string
+  currentPrice: number | string
+  originalPrice: number | string
+  month: number | string
+  /** '0' 启用（后端不过滤，前端需自行过滤） */
+  status?: string
+  [key: string]: any
+}
+
+/** 获取会员专享模型列表（domain 传当前站点 hostname，与网站端一致） */
+export const getMemBerModelList = (domain?: string): Promise<{ code?: number; data?: MemberModelItem[] }> => {
+  const query = domain ? `?domain=${encodeURIComponent(domain)}` : ''
+  return http.get(`/ai/model/getMemBerModelList${query}`, {}, { cancel: false })
+}
+
+/** 获取会员套餐配置列表（后端无 status 过滤，调用方需过滤 status === '0'） */
+export const getMemberConfigList = (): Promise<{ code?: number; data?: MemberConfigItem[] }> => {
+  return http.get(`/ai/modelMemberConfig/list`, {}, { cancel: false })
+}
+
 //获取会员订单列表
 
 export const getMemberOrderListApi = (params) => {
@@ -175,12 +224,17 @@ export const getMemberOrderListApi = (params) => {
 
 //会员充值
 export const addMemberRechargeApi = (params) => {
-  return http.post(`/money/memberOrder/addRecharge`, params, { cancel: false, headers: { isEncrypt: true } })
+  // showError:false — 下单失败由 useMembership 提取后端 msg 统一 toast，避免请求层重复弹原始错误
+  return http.post(`/money/memberOrder/addRecharge`, params, {
+    cancel: false,
+    headers: { isEncrypt: true },
+    showError: false
+  })
 }
 
-//主动取消
-export const saveMemberPendingPaymentOrderlApi = (id) => {
-  return http.get(`/money/memberOrder/savePendingPaymentOrder?id=${id}`, { cancel: false })
+//主动取消（cancelType: '0' 主动取消 / '1' 超时取消，后端两参均必填）
+export const saveMemberPendingPaymentOrderlApi = (id, cancelType: '0' | '1' = '0') => {
+  return http.get(`/money/memberOrder/savePendingPaymentOrder?id=${id}&cancelType=${cancelType}`, { cancel: false })
 }
 
 //继续支付
@@ -267,4 +321,13 @@ export const queryIndexDetail = (params: any) => {
 
 export const getRacorePayReslut = (id) => {
   return http.get(`/money/recharge/getRacorePayReslut/${id}`, {}, { cancel: false })
+}
+
+/**
+ * 获取应用协议富文本（与网站端 agreement.vue 同源接口）
+ * 返回 { code, data }，data 为 Quill 编辑器产出的富文本 HTML 字符串
+ * @param appKey 协议标识，如 agreenment_disclaimer（免责声明）
+ */
+export const getAppAgreementApi = (appKey: string) => {
+  return http.get(`/base/agreementManage/getAppAgreement`, { appKey }, { cancel: false, loading: false })
 }

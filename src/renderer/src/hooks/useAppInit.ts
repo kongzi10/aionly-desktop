@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next'
 import { useDefaultModel } from './useAssistant'
 import useFullScreenNotice from './useFullScreenNotice'
 import { useRuntime } from './useRuntime'
+import { useSessionWatch } from './useSessionWatch'
 import { useNavbarPosition, useSettings } from './useSettings'
 import useUpdateHandler from './useUpdateHandler'
 
@@ -78,6 +79,8 @@ export function useAppInit() {
 
   useUpdateHandler()
   useFullScreenNotice()
+  // 会话到期巡检 + 活跃保活（docs/客户端token时效管理接入 §3.4 / §3.5）
+  useSessionWatch()
 
   useEffect(() => {
     if (privacyPolicyVersion === LATEST_PRIVACY_POLICY_VERSION) {

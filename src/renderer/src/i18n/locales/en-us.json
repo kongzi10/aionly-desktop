@@ -1855,6 +1855,9 @@
     "error": "error",
     "errors": {
       "create_message": "Failed to create message",
+      "network_error": "Network error, please check your connection and retry",
+      "request_timeout": "Request timed out, please retry later",
+      "server_error": "Service error, please retry later",
       "validation": "Verification failed"
     },
     "expand": "Expand",
@@ -2618,6 +2621,99 @@
     "ok": "Confirm",
     "tip": "Friendly reminder",
     "title": "Log out"
+  },
+  "membership": {
+    "benefit": {
+      "empty": "No member-exclusive models yet",
+      "free": "Free",
+      "models_title": "Member-exclusive models:",
+      "sub": "Enjoy access to member-exclusive models",
+      "title": "Member Benefits"
+    },
+    "disclaimer": {
+      "agree": "I have read and agree",
+      "error": "Failed to load the agreement. Please try again later",
+      "kicker": "AIONLY MEMBERSHIP",
+      "loading": "Loading agreement…",
+      "retry": "Reload",
+      "step": "Step 1 of 2: Read and agree to the disclaimer",
+      "title": "LIABILITY DISCLAIMER"
+    },
+    "external": {
+      "back": "Back to purchase",
+      "check_timeout": "Automatic checking has stopped. After payment, click the button below to check the arrival status manually.",
+      "checking": "Automatically checking the arrival status. Member benefits will take effect once payment is confirmed.",
+      "done": "Done",
+      "manual_check": "Check arrival status",
+      "order_no": "Order No.: ",
+      "paid_tip": "Payment confirmed, member benefits are now active",
+      "tip": "Please complete the payment on the page below. Member benefits will take effect automatically once paid. If you encounter any problem, submit a ticket or contact online support."
+    },
+    "footer": {
+      "agree": "I have read and agree to",
+      "agreement": "Disclaimer",
+      "confirm": "Confirm",
+      "confirm_sub": "(Invoice available after payment)",
+      "fee_tip": "(Service fee included)",
+      "total": "Total: "
+    },
+    "info": {
+      "active": "Membership valid until <date>{{date}}</date>. The validity period will be extended after purchase.",
+      "expired": "Membership expired on <date>{{date}}</date>. The validity period will be extended after purchase.",
+      "none": "Subscribe to enjoy member benefits"
+    },
+    "notify": {
+      "pay_success_body": "Membership activated. Exclusive model benefits are now available.",
+      "pay_success_title": "Membership activated"
+    },
+    "pay": {
+      "label": "Payment method: ",
+      "sunrate": "Third-party payment",
+      "wx": "WeChat Pay",
+      "zfb": "Alipay"
+    },
+    "plan": {
+      "empty": "No membership plans available",
+      "tag": "As low as {{price}}/month",
+      "title": "Membership Plans"
+    },
+    "tip": {
+      "hint": "Non-refundable after recharge, please read the ",
+      "item1": "1. Membership can only be paid in cash. After successful payment, click <refresh>Refresh</refresh> to update the expiry date. For invoice details, please check “Finance Center - Invoice Management” in the official website console;",
+      "item2": "2. Once the membership payment succeeds, no refunds of any kind are supported. Membership only grants access to member models; request fees are still deducted in coins per your bill. Please be aware.",
+      "item3": "3. For past recharge orders, please check “Order Management - Member Orders” in the official website console. For any other questions, please contact customer support;",
+      "item4": "4. During the membership period you may use exclusive models, including but not limited to low-price, free, care and romance models. They become unavailable after the membership expires.",
+      "notice_close": "Close purchase notice",
+      "notice_title": "Purchase Notice",
+      "title": "Friendly reminder"
+    },
+    "toast": {
+      "create_failed": "Payment failed, please try again later",
+      "not_allowed": "This account does not support online payment for now",
+      "open_failed": "Failed to open the payment page",
+      "order_created": "Order created successfully",
+      "pay_pending": "No payment result found yet, please try again later",
+      "pay_query_failed": "Failed to query the payment result",
+      "profile_failed": "Failed to fetch account information, please try again later",
+      "refreshed": "Membership status refreshed",
+      "select_pay": "Please select a payment method",
+      "select_plan": "Please select a membership plan",
+      "wx_qr_failed": "Failed to get the payment QR code"
+    },
+    "wx": {
+      "amount": "Payment amount: ",
+      "close": "Close",
+      "countdown_prefix": "Please complete the payment before the countdown",
+      "countdown_suffix": "ends, otherwise the QR code will expire",
+      "create_time": "Created at: ",
+      "expired": "This QR code has expired. Please initiate the payment again.",
+      "manual_check": "I have completed the payment",
+      "order_no": "Transaction No.: ",
+      "paid_tip": "Member benefits are active. You can close this window.",
+      "paid_title": "Payment successful",
+      "scan_tip": "Please scan the QR code below with WeChat to complete the payment",
+      "submit_ok": "Submitted successfully. Please complete the payment soon!"
+    }
   },
   "memory": {
     "actions": "Actions",
@@ -3456,6 +3552,9 @@
         "not_found": "OCR provider does not exist",
         "update_failed": "Failed to update configuration"
       },
+      "system": {
+        "language_unavailable": "System OCR unavailable: Windows does not have the OCR component installed for the selected language. Install the \"Optical Character Recognition\" feature for that language in Windows Settings → Time & Language → Language & Region; or adjust the language order (only the first language takes effect) / clear the language list in Settings → Document Processing → OCR Service → System OCR; you can also switch to another OCR provider."
+      },
       "unknown": "An error occurred during the OCR process"
     },
     "file": {
@@ -4048,6 +4147,106 @@
     "zhinao": "360AI",
     "zhipu": "BigModel"
   },
+  "recharge": {
+    "back": "Back to recharge",
+    "coin_unit": "Coins",
+    "coupon": {
+      "after_receive": "{{start}} - 30 days after receipt",
+      "code_prefix": "Code: ",
+      "collapse": "Collapse",
+      "expand": "Expand all",
+      "no_threshold": "No threshold",
+      "permanent": "Always valid",
+      "range": "{{start}} - {{end}}",
+      "threshold": "{{par}} off over {{threshold}}",
+      "tip": "You have vouchers available, please select to use"
+    },
+    "custom_placeholder": "Other amount",
+    "custom_suffix": "Coins",
+    "direct": {
+      "confirm": "OK",
+      "content": "Your payment is complete. If you encounter issues, please open a ticket or contact support.",
+      "order_no": "Order No.:",
+      "title": "Notice"
+    },
+    "external": {
+      "check_timeout": "Automatic checking has stopped. After payment, click the button below to check the payment status.",
+      "checking": "Automatically checking your payment status. Your balance will refresh once payment is confirmed.",
+      "close": "I've paid",
+      "done": "Done",
+      "manual_check": "Check payment status",
+      "order_no": "Order No.:",
+      "paid_tip": "Payment confirmed, your balance has been refreshed",
+      "refresh": "Refresh balance",
+      "tip": "Please complete the payment in the embedded payment page below. Your balance will refresh automatically after payment. If you encounter issues, please open a ticket or contact support.",
+      "title": "Please complete payment in the payment page"
+    },
+    "footer": {
+      "confirm": "Confirm",
+      "confirm_sub": "(Invoice available after payment)",
+      "fee_tip": "(Third-party channels may charge a fee; the actual amount is subject to the payment page)",
+      "gold": "Coins:",
+      "total": "Total:"
+    },
+    "label": {
+      "amount": "Amount:",
+      "coupon": "Vouchers:",
+      "custom": "Custom:",
+      "pay": "Payment:"
+    },
+    "notify": {
+      "pay_success_body": "Your recharge has been credited and the balance is updated.",
+      "pay_success_title": "Recharge payment successful"
+    },
+    "pay": {
+      "paypal": "PayPal",
+      "sunrate": "Third-party",
+      "wx": "WeChat Pay",
+      "zfb": "Alipay"
+    },
+    "result": {
+      "tip_title": "Notice"
+    },
+    "title": "Account Recharge",
+    "toast": {
+      "auto_best": "Best voucher auto-selected",
+      "below_par": "Total cannot be lower than the voucher value",
+      "create_failed": "Recharge failed, please retry",
+      "diff_activity": "Different campaigns cannot be combined",
+      "exchange_failed": "Amount conversion failed, please retry",
+      "invalid_amount": "Please enter a valid amount (>= 0)",
+      "load_failed": "Failed to load recharge info, please retry later",
+      "need_amount": "Enter or select a valid amount",
+      "no_overlay": "This voucher cannot be combined with other vouchers",
+      "not_allowed": "This account does not support online recharge",
+      "open_failed": "Failed to open payment page",
+      "order_created": "Order created",
+      "pay_later_user": "You are a post-pay user and cannot initiate recharge. Please contact your account manager if you have questions.",
+      "pay_pending": "No payment result yet, please try again later",
+      "pay_query_failed": "Failed to query payment result",
+      "pay_success": "Payment successful",
+      "select_amount": "Please select a recharge amount",
+      "select_pay": "Please select a payment method",
+      "threshold": "Voucher threshold not met",
+      "wx_qr_failed": "Failed to get payment QR code",
+      "zero_amount": "Amount is already 0 coins, no voucher needed"
+    },
+    "wx": {
+      "amount": "Amount:",
+      "close": "Close",
+      "countdown_prefix": "Please pay within",
+      "countdown_suffix": "before the QR code expires",
+      "create_time": "Created:",
+      "expired": "This QR code has expired, please initiate a new recharge",
+      "manual_check": "I've paid",
+      "order_no": "Order No.:",
+      "paid_tip": "Balance refreshed, you may close this window",
+      "paid_title": "Payment successful",
+      "scan_tip": "Please use WeChat to scan the QR code below to complete payment",
+      "submit_ok": "Submitted, please complete payment soon!",
+      "title": "WeChat Scan to Pay"
+    }
+  },
   "restore": {
     "confirm": {
       "button": "Select Backup File",
@@ -4532,6 +4731,13 @@
         "title": "Action Window"
       }
     }
+  },
+  "session": {
+    "clientDisabled": "Sign-in failed. Please try again later.",
+    "expired": "Your session has expired. Please sign in again.",
+    "expiringLessThanMinute": "Your session will expire in less than 1 minute. Please sign in again soon.",
+    "expiringSoon": "Your session will expire in {{minutes}} min. Please sign in again soon.",
+    "reloginNow": "Sign in"
   },
   "settings": {
     "about": {
@@ -6418,7 +6624,7 @@
         },
         "system": {
           "win": {
-            "langs_tooltip": "Dependent on Windows to provide services, you need to download language packs in the system to support the relevant languages."
+            "langs_tooltip": "Dependent on Windows to provide services, you need to download language packs in the system to support the relevant languages. Only the first language in the list takes effect; languages without the OCR component installed will fall back automatically."
           }
         },
         "tesseract": {

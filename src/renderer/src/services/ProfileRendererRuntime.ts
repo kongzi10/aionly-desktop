@@ -2,6 +2,7 @@ import { loggerService } from '@logger'
 
 import { CacheService } from './CacheService'
 import { ACTIVE_PROFILE_STORAGE_KEY, authStorage } from './ProfileStorageService'
+import { resetSessionForSwitch } from './SessionService'
 import storeSyncService from './StoreSyncService'
 
 const logger = loggerService.withContext('ProfileRendererRuntime')
@@ -11,6 +12,8 @@ export interface RendererProfileBootstrap {
   userInfo?: string
   serviceInfo?: string
   localUserSecret?: string
+  /** token 元信息 JSON 串，由登录时 recordLogin 生成；切换时还原到目标 Profile 的 tokenMeta */
+  tokenMeta?: string
 }
 
 export interface RendererProfileSwitch {
@@ -53,6 +56,11 @@ export class ProfileGeneration {
   assertCurrent(generation: number): void {
     if (generation !== this.value) throw new Error('Profile changed before the operation completed')
   }
+
+  /** 非抛错版代数校验：用于响应拦截器错误分支丢弃旧 Profile 的晚到响应 */
+  isCurrent(generation: number | undefined): boolean {
+    return generation === undefined || generation === this.value
+  }
 }
 
 export const profileGeneration = new ProfileGeneration()
@@ -65,7 +73,8 @@ export function applyRendererProfileStorage({ profileId, bootstrap }: RendererPr
   // 后续新 store 的广播/接收均以此为准，防止切换期间残留辅窗的动作串写新身份数据
   storeSyncService.setLocalProfileId(profileId)
 
-  const authKeys = ['token', 'userInfo', 'serviceInfo', 'userSecretKey'] as const
+  // tokenMeta 必须与 token 同步流转：切换到无 meta 的账号时清除残留，防止沿用上一个账号的有效期误判
+  const authKeys = ['token', 'userInfo', 'serviceInfo', 'userSecretKey', 'tokenMeta'] as const
   if (!profileId) {
     for (const key of authKeys) localStorage.removeItem(key)
     return
@@ -76,7 +85,8 @@ export function applyRendererProfileStorage({ profileId, bootstrap }: RendererPr
     token: bootstrap.token,
     userInfo: bootstrap.userInfo,
     serviceInfo: bootstrap.serviceInfo,
-    userSecretKey: bootstrap.localUserSecret
+    userSecretKey: bootstrap.localUserSecret,
+    tokenMeta: bootstrap.tokenMeta
   }
   for (const key of authKeys) {
     const value = values[key]
@@ -101,6 +111,8 @@ export async function switchRendererProfile(
     dependencies.pauseStore()
     dependencies.closeDatabase()
     dependencies.applyProfileStorage(profile)
+    // 身份已切换：重置上一身份的活跃 / 保活 / 失效保护期状态，避免影响新身份的巡检与保活时机
+    resetSessionForSwitch()
     // applyProfileStorage 已写入 profile 命名空间的 userInfo（归属校验依赖），
     // 且此时旧 DB 连接已关闭、新 Store 尚未 rehydrate，是迁移旧数据的唯一安全窗口
     if (profile.profileId && dependencies.migrateLegacyData) {

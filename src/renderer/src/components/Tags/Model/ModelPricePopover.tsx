@@ -10,7 +10,8 @@ import {
 import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { buildPriceViewModel, PriceGroup, PriceLine, PriceViewModel } from './priceViewModel'
+import type { PriceGroup, PriceLine, PriceViewModel } from './priceViewModel'
+import { buildPriceViewModel } from './priceViewModel'
 
 interface ModelPricePopoverProps {
   model: any

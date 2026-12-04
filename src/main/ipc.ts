@@ -55,7 +55,7 @@ import type {
 } from '@types'
 import checkDiskSpace from 'check-disk-space'
 import type { ProxyConfig } from 'electron'
-import { BrowserWindow, dialog, ipcMain, session, shell, systemPreferences, webContents } from 'electron'
+import { BrowserWindow, dialog, ipcMain, nativeTheme, session, shell, systemPreferences, webContents } from 'electron'
 
 import { AgentRouterService } from './services/agentRouter'
 import { ClaudeDesktopProfiles } from './services/agentRouter/ClaudeDesktopProfiles'
@@ -654,6 +654,10 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
   // theme
   ipcMain.handle(IpcChannel.App_SetTheme, (_, theme: ThemeMode) => {
     themeService.setTheme(theme)
+  })
+
+  ipcMain.handle(IpcChannel.App_GetTheme, () => {
+    return nativeTheme.shouldUseDarkColors ? ('dark' as ThemeMode) : ('light' as ThemeMode)
   })
 
   ipcMain.handle(IpcChannel.App_HandleZoomFactor, (_, delta: number, reset: boolean = false) => {

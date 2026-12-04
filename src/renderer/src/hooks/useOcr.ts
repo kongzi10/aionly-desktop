@@ -2,7 +2,7 @@ import { loggerService } from '@logger'
 import * as OcrService from '@renderer/services/ocr/OcrService'
 import type { ImageFileMetadata, SupportedOcrFile } from '@renderer/types'
 import { isImageFileMetadata } from '@renderer/types'
-import { formatErrorMessage } from '@renderer/utils/error'
+import { isSystemOcrLanguageUnavailable } from '@renderer/utils/error'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -45,7 +45,13 @@ export const useOcr = () => {
         }
       } catch (e) {
         logger.error('Failed to ocr.', e as Error)
-        window.toast.error(t('ocr.error.unknown') + ': ' + formatErrorMessage(e))
+        if (isSystemOcrLanguageUnavailable(e)) {
+          const err = e instanceof Error ? e : new Error(String(e))
+          err.message = t('ocr.error.system.language_unavailable')
+          // 标记已由 toast.loading 的 rejection 分支统一展示，页面 catch 无需重复弹 toast
+          ;(err as { ocrToastHandled?: boolean }).ocrToastHandled = true
+          throw err
+        }
         throw e
       }
     }

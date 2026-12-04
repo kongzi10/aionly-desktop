@@ -2,6 +2,7 @@ import { loggerService } from '@logger'
 import { loginApi, smsCaptchaAndTokenApi } from '@renderer/api/login'
 import { checkBindTargetExists, editUserInfo } from '@renderer/api/user'
 import i18n from '@renderer/i18n'
+import { type LoginRecordWithToken, recordLogin } from '@renderer/services/SessionService'
 import type { FormProps } from 'antd'
 import { Button, Form, Input, message, Space } from 'antd'
 import React, { useImperativeHandle, useRef, useState } from 'react'
@@ -16,8 +17,8 @@ interface Props {
   onSuccess?: () => void | Promise<void>
   onFormChange?: (valid: boolean) => void
   verifyRef?: React.RefObject<any | null>
-  /** 登录成功回调（首登强制改密守卫）：提供时不在此直接落 token，改为上抛 accessToken 由守卫编排 */
-  onLoginOk?: (accessToken: string) => Promise<unknown> | void
+  /** 登录成功回调（首登强制改密守卫）：提供时不在此直接落 token，改为上抛登录响应由守卫编排 */
+  onLoginOk?: (loginVo: LoginRecordWithToken) => Promise<unknown> | void
 }
 
 export interface PhoneBindRef {
@@ -97,10 +98,11 @@ const PhoneBind: React.FC<Props> = ({ ref, verifyRef, onSuccess, onFormChange, o
     const { data } = await loginApi(loginParams)
     if (data && data.access_token) {
       if (onLoginOk) {
-        // 首登强制改密：token 交由登录后守卫统一编排（暂存内存，检查通过/改密成功后才落盘）
-        await onLoginOk(data.access_token)
+        // 首登强制改密：登录响应交由登录后守卫统一编排（token 暂存内存，检查通过/改密成功后才落盘）
+        await onLoginOk(data)
       } else {
         localStorage.setItem('token', data.access_token)
+        recordLogin(data)
         await onSuccess?.()
       }
     }

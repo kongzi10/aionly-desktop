@@ -92,6 +92,18 @@ export function formatErrorMessageWithPrefix(error: unknown, prefix: string): st
   return `${prefix}: ${msg}`
 }
 
+/**
+ * Windows 系统 OCR 在「首选语言未安装 OCR 组件」时会抛出
+ * `Windows error 操作成功完成。 (0x00000000)` 这类伪错误。
+ * 主进程降级链全部失败后会抛出带 `OCR_LANGUAGE_UNAVAILABLE` code 的结构化错误，
+ * 这里同时兼容 IPC 序列化后只剩 message 的情况。
+ */
+const WIN_OCR_PSEUDO_ERROR_REGEX = /Windows error .*\(\s*0x00000000\s*\)/
+
+export const isSystemOcrLanguageUnavailable = (error: unknown): boolean =>
+  (error as { code?: string })?.code === 'OCR_LANGUAGE_UNAVAILABLE' ||
+  WIN_OCR_PSEUDO_ERROR_REGEX.test(String((error as { message?: unknown })?.message ?? ''))
+
 export const isTimeoutError = (error: any): boolean => {
   if (error instanceof DOMException && error.name === 'TimeoutError') {
     return true

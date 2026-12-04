@@ -1,18 +1,34 @@
 import type { RootState } from '@renderer/store'
 import type { Assistant, Model } from '@renderer/types'
 
+import { pickRoundtableCarrier } from './roundtableWorkspace'
+
 /**
- * 群聊可绑定角色列表（workspace='roundtable' 的 Assistant）。
+ * 群聊可绑定角色列表（workspace='roundtable' 的 Assistant，不含会话载体）。
  * 注意：store/assistants.ts 处于「Feature PR BLOCKED」状态，故选择器放在本模块；
  * 手写按输入引用的 memo，避免 useAppSelector 每次返回新数组引发无谓重渲染。
+ *
+ * 群聊「会话载体」与角色共用 workspace='roundtable' 桶（HomePage 在 workspace 无 assistant 时
+ * 复制 defaultAssistant 生成载体，名字同为「默认角色」）；若不排除，角色选择面板会出现
+ * 两个「默认角色」条目（硬编码默认项 + 载体）。载体识别口径与 HomePage 一致：
+ * 优先持久化的 settings.roundtableAssistantId，未命中回退「最旧」者（数组末位）。
  */
 let lastAssistantsInput: Assistant[] | undefined
+let lastCarrierIdInput: string | undefined
 let lastRoundtableRoles: Assistant[] = []
 export const selectRoundtableRoleAssistants = (state: RootState): Assistant[] => {
-  const assistants = (state.assistants?.assistants ?? []) as Assistant[]
-  if (assistants !== lastAssistantsInput) {
+  const assistants = state.assistants?.assistants ?? []
+  const carrierId = state.settings?.roundtableAssistantId
+  if (assistants !== lastAssistantsInput || carrierId !== lastCarrierIdInput) {
     lastAssistantsInput = assistants
-    lastRoundtableRoles = assistants.filter((assistant) => assistant?.workspace === 'roundtable')
+    lastCarrierIdInput = carrierId
+    const roundtableAssistants = assistants.filter((assistant) => assistant?.workspace === 'roundtable')
+    const carrier =
+      roundtableAssistants.find((assistant) => assistant.id === carrierId) ??
+      pickRoundtableCarrier(roundtableAssistants)
+    lastRoundtableRoles = carrier
+      ? roundtableAssistants.filter((assistant) => assistant.id !== carrier.id)
+      : roundtableAssistants
   }
   return lastRoundtableRoles
 }
@@ -22,7 +38,7 @@ export const selectRoundtableRoleNameById = (state: RootState, assistantId?: str
   if (!assistantId) {
     return undefined
   }
-  const found = ((state.assistants?.assistants ?? []) as Assistant[]).find((assistant) => assistant?.id === assistantId)
+  const found = (state.assistants?.assistants ?? []).find((assistant) => assistant?.id === assistantId)
   return found?.name
 }
 

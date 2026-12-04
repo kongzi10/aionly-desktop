@@ -148,8 +148,8 @@ export const logoutApi = () => {
 }
 
 // 获取用户信息
-export const getUserProfileApi = () => {
-  return http.get(`/bus/userProfile/profile`, {}, { loading: false })
+export const getUserProfileApi = (options: { showError?: boolean; silentAuth?: boolean } = {}) => {
+  return http.get(`/bus/userProfile/profile`, {}, { loading: false, ...options })
 }
 /**
  * 第三方登录

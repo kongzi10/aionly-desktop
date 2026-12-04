@@ -1,4 +1,5 @@
 import { loginApi } from '@renderer/api/login'
+import { recordLogin } from '@renderer/services/SessionService'
 
 enum LoginType {
   phone = 'Phone',
@@ -17,6 +18,7 @@ export const useLogin = (options: LoginOptions) => {
   const login = async () => {
     const { data } = await loginApi(options.params)
     localStorage.setItem('token', data.access_token)
+    recordLogin(data)
   }
   return { login }
 }

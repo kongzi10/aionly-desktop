@@ -92,7 +92,8 @@ export function useIdentitySwitch(enabled: boolean): UseIdentitySwitchResult {
           sessionExpired = state === 'expired'
         })
         if (sessionExpired) {
-          // Token 过期：请求层已清 token 并提示，此处预填账号并转登录页（保留 Profile 数据）
+          // Token 过期：initializeSwitchedSession 已静默走统一失效流程（清 token + 跳转），
+          // 此处沿用现有预填与 identity.expiredRelogin 提示，交互保持不变
           setPendingLoginAccount(prepared.account)
           window.location.hash = '#/login'
           window.toast.warning(tRef.current('identity.expiredRelogin'))

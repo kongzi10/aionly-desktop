@@ -14,7 +14,6 @@ import { getThemeModeLabel } from '@renderer/i18n/label'
 import { useAppSelector } from '@renderer/store'
 import { selectToken, selectUserInfo } from '@renderer/store/user'
 import { ThemeMode } from '@renderer/types'
-import { USER_UI_HOST } from '@shared/config/constant'
 import { useQuery } from '@tanstack/react-query'
 import { Divider, Popover, Skeleton, Tooltip } from 'antd'
 import { Monitor } from 'lucide-react'
@@ -35,7 +34,7 @@ export const Navbar: FC<Props> = ({ children, ...props }) => {
   const isFullscreen = useFullscreen()
   const { isTopNavbar } = useNavbarPosition()
   const { minappShow } = useRuntime()
-  const { handleToRecharge, openSmartMinapp } = useMinappPopup()
+  const { handleToRecharge, handleToMembership } = useMinappPopup()
   const isPayLaterUser = useIsPayLaterUser()
   const userInfo: any = useAppSelector(selectUserInfo)
   const defaultChildLimit = {
@@ -108,21 +107,7 @@ export const Navbar: FC<Props> = ({ children, ...props }) => {
           </RechargeContainer>
         )}
         {userInfo?.userSubjectType != '2' && (
-          <MembershipButton
-            type="button"
-            onClick={() =>
-              openSmartMinapp(
-                {
-                  id: 'vip',
-                  name: t('navbar.open_membership'),
-                  nameKey: 'navbar.open_membership',
-                  logo: membershipIcon,
-                  supportedRegions: ['CN', 'Global'],
-                  url: `${USER_UI_HOST}/vip`
-                },
-                true
-              )
-            }>
+          <MembershipButton type="button" onClick={() => handleToMembership()}>
             <img src={membershipIcon} alt="" />
             <span>{t('navbar.open_membership')}</span>
           </MembershipButton>

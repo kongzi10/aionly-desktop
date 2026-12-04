@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { formatErrorMessage, getErrorDetails, isAbortError, isTimeoutError } from '../error'
+import {
+  formatErrorMessage,
+  getErrorDetails,
+  isAbortError,
+  isSystemOcrLanguageUnavailable,
+  isTimeoutError
+} from '../error'
 
 describe('error', () => {
   describe('getErrorDetails', () => {
@@ -165,6 +171,37 @@ describe('error', () => {
       const wrappedError = new Error('Wrapped error') as Error & { cause: unknown }
       wrappedError.cause = abortError
       expect(isTimeoutError(wrappedError)).toBe(false)
+    })
+  })
+
+  describe('isSystemOcrLanguageUnavailable', () => {
+    it('should detect the structured error code', () => {
+      expect(isSystemOcrLanguageUnavailable({ code: 'OCR_LANGUAGE_UNAVAILABLE' })).toBe(true)
+      const err = Object.assign(new Error('System OCR engine unavailable'), {
+        code: 'OCR_LANGUAGE_UNAVAILABLE'
+      })
+      expect(isSystemOcrLanguageUnavailable(err)).toBe(true)
+    })
+
+    it('should detect localized HRESULT=0 pseudo errors from the message', () => {
+      expect(isSystemOcrLanguageUnavailable(new Error('Windows error 操作成功完成。 (0x00000000)'))).toBe(true)
+      expect(
+        isSystemOcrLanguageUnavailable(new Error('Windows error The operation completed successfully. (0x00000000)'))
+      ).toBe(true)
+      expect(
+        isSystemOcrLanguageUnavailable(
+          new Error("Error invoking remote method 'ocr:ocr': Windows error 成功 (0x00000000)")
+        )
+      ).toBe(true)
+    })
+
+    it('should return false for unrelated errors', () => {
+      expect(isSystemOcrLanguageUnavailable(new Error('Windows error 拒绝访问。 (0x80070005)'))).toBe(false)
+      expect(isSystemOcrLanguageUnavailable(new Error('Generic error'))).toBe(false)
+      expect(isSystemOcrLanguageUnavailable({ code: 'SOMETHING_ELSE' })).toBe(false)
+      expect(isSystemOcrLanguageUnavailable('String error')).toBe(false)
+      expect(isSystemOcrLanguageUnavailable(null)).toBe(false)
+      expect(isSystemOcrLanguageUnavailable(undefined)).toBe(false)
     })
   })
 })

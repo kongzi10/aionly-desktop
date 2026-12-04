@@ -71,7 +71,7 @@ const PopupContainer: React.FC<Props> = ({ resolve, modelType }) => {
     fetchModels()
   }, [fetchModels])
 
-  /** 无 VIP 或调用权限的模型不可选（灰置） */
+  /** 无 VIP 权限的模型不可选（灰置）；无调用权限的模型已在列表过滤阶段直接隐藏 */
   const modelDisabled = (item: any) => {
     if (item.hasCallPermission === false) return true
     if (item.memberSpecial === '1' && item.hasVipPermission === false) return true
@@ -83,6 +83,8 @@ const PopupContainer: React.FC<Props> = ({ resolve, modelType }) => {
     (model) =>
       // 全模态模型（omniModality=1）与决策模型（omniModality=2）屏蔽不展示
       !isHiddenOmniOrDecisionModel(model) &&
+      // 后台主子账号模型权限中调用权限关闭（hasCallPermission=false）的模型不展示
+      model.hasCallPermission !== false &&
       model.modelAttribute === curTabValue &&
       (!keyword ||
         String(model.modelName || '')

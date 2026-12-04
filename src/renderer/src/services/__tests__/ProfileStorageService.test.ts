@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   ACTIVE_PROFILE_STORAGE_KEY,
+  AUTH_TOKEN_META_KEY,
   authStorage,
   clearAuthTokenIfCurrent,
   getActiveProfileId,
@@ -89,5 +90,36 @@ describe('ProfileStorageService', () => {
 
     expect(clearAuthTokenIfCurrent('expired-login-token')).toBe(true)
     expect(authStorage.getItem('token')).toBeNull()
+  })
+
+  it('removes tokenMeta together with the token (profile namespace)', () => {
+    const profileId = '0123456789abcdef0123456789abcdef'
+    localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, profileId)
+    authStorage.setItem('token', 'profile-token')
+    authStorage.setItem(AUTH_TOKEN_META_KEY, JSON.stringify({ issuedAt: 1, expiresAt: 2 }))
+
+    expect(clearAuthTokenIfCurrent('profile-token')).toBe(true)
+    expect(localStorage.getItem(`profile:${profileId}:${AUTH_TOKEN_META_KEY}`)).toBeNull()
+  })
+
+  it('removes tokenMeta together with a pending (flat) login token', () => {
+    authStorage.setItem('token', 'login-token')
+    authStorage.setItem(AUTH_TOKEN_META_KEY, JSON.stringify({ issuedAt: 1, expiresAt: 2 }))
+
+    authStorage.removeItem('token')
+    expect(localStorage.getItem(AUTH_TOKEN_META_KEY)).toBeNull()
+  })
+
+  it('keeps tokenMeta isolated per profile', () => {
+    const a = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    const b = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, a)
+    authStorage.setItem(AUTH_TOKEN_META_KEY, JSON.stringify({ issuedAt: 1, expiresAt: 2 }))
+
+    localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, b)
+    expect(authStorage.getItem(AUTH_TOKEN_META_KEY)).toBeNull()
+
+    localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, a)
+    expect(authStorage.getItem(AUTH_TOKEN_META_KEY)).not.toBeNull()
   })
 })

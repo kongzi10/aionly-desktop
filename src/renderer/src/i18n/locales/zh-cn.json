@@ -1855,6 +1855,9 @@
     "error": "错误",
     "errors": {
       "create_message": "创建消息失败",
+      "network_error": "网络异常，请检查网络后重试",
+      "request_timeout": "请求超时，请稍后重试",
+      "server_error": "服务异常，请稍后重试",
       "validation": "验证失败"
     },
     "expand": "展开",
@@ -2618,6 +2621,99 @@
     "ok": "确定",
     "tip": "温馨提示",
     "title": "退出登录"
+  },
+  "membership": {
+    "benefit": {
+      "empty": "暂无会员专享模型",
+      "free": "免费",
+      "models_title": "会员专享模型如下：",
+      "sub": "享受会员专享模型的使用权",
+      "title": "会员权益"
+    },
+    "disclaimer": {
+      "agree": "我已阅读并同意",
+      "error": "协议内容加载失败，请稍后重试",
+      "kicker": "AIONLY MEMBERSHIP",
+      "loading": "正在加载协议内容…",
+      "retry": "重新加载",
+      "step": "第 1 步 / 共 2 步：阅读并同意声明",
+      "title": "免 责 声 明"
+    },
+    "external": {
+      "back": "返回继续购买",
+      "check_timeout": "已停止自动查询，付款完成后可点击下方按钮手动查询到账状态。",
+      "checking": "正在自动查询到账状态，付款完成后会员权益将自动生效。",
+      "done": "完成",
+      "manual_check": "查询到账状态",
+      "order_no": "订单号：",
+      "paid_tip": "已确认到账，会员权益已生效",
+      "tip": "请在下方支付页面完成付款，完成付款后会员权益将自动生效。如付款遇到问题请发起工单或联系在线客服咨询。"
+    },
+    "footer": {
+      "agree": "我已阅读并同意",
+      "agreement": "《免责协议》",
+      "confirm": "确认充值",
+      "confirm_sub": "(支付后可开发票)",
+      "fee_tip": "(包含服务费)",
+      "total": "合计金额："
+    },
+    "info": {
+      "active": "会员有效期：<date>{{date}}</date> 到期，购后有效期将延长",
+      "expired": "会员有效期：<date>{{date}}</date> 已到期，购后有效期将延长",
+      "none": "开通会员立享会员权益"
+    },
+    "notify": {
+      "pay_success_body": "会员已开通，专享模型权益已生效。",
+      "pay_success_title": "会员开通成功"
+    },
+    "pay": {
+      "label": "支付平台：",
+      "sunrate": "第三方支付",
+      "wx": "微信支付",
+      "zfb": "支付宝"
+    },
+    "plan": {
+      "empty": "暂无可购买的会员套餐",
+      "tag": "低至{{price}}每月",
+      "title": "会员套餐"
+    },
+    "tip": {
+      "hint": "充值成功后不支持退款，请阅读",
+      "item1": "1、会员开通仅支持现金支付，支付成功后，点击 <refresh>刷新</refresh> 可更新会员到期时间，发票开具详情请前往官网控制台 “财务中心-发票管理” 查看；",
+      "item2": "2、会员一旦充值成功后，将不支持任何形式的退款；开通会员仅限支持调用会员模型，请求费用依旧按账单进行金币扣除，请知悉。",
+      "item3": "3、历史充值订单请前往官网控制台 “订单管理-会员订单” 查看，如有其他疑问，请联系客服咨询；",
+      "item4": "4、会员期间可以使用专享模型包含但不限于低价模型、免费模型、解忧模型、浪漫模型等使用权，会员过期后将不可使用。",
+      "notice_close": "关闭购买须知",
+      "notice_title": "《购买须知》",
+      "title": "温馨提示"
+    },
+    "toast": {
+      "create_failed": "充值失败，请稍后重试",
+      "not_allowed": "当前账号暂不支持在线充值",
+      "open_failed": "打开支付页面失败",
+      "order_created": "订单生成成功",
+      "pay_pending": "暂未查询到支付结果，请稍后再试",
+      "pay_query_failed": "查询支付结果失败",
+      "profile_failed": "获取账户信息失败，请稍后重试",
+      "refreshed": "会员状态已刷新",
+      "select_pay": "请选择支付方式",
+      "select_plan": "请选择充值套餐",
+      "wx_qr_failed": "获取支付二维码失败"
+    },
+    "wx": {
+      "amount": "支付金额：",
+      "close": "关闭",
+      "countdown_prefix": "请在倒计时",
+      "countdown_suffix": "前完成支付，超时二维码失效",
+      "create_time": "创建时间：",
+      "expired": "该二维码已失效，请重新发起充值请求",
+      "manual_check": "我已完成支付",
+      "order_no": "交易单号：",
+      "paid_tip": "会员权益已生效，可关闭此窗口",
+      "paid_title": "支付成功",
+      "scan_tip": "请使用微信扫描下方二维码完成支付",
+      "submit_ok": "提交成功，请尽快完成付款！"
+    }
   },
   "memory": {
     "actions": "操作",
@@ -3456,6 +3552,9 @@
         "not_found": "OCR 提供商不存在",
         "update_failed": "更新配置失败"
       },
+      "system": {
+        "language_unavailable": "系统 OCR 不可用：Windows 未安装所选语言的 OCR 组件。请在 Windows 设置 → 时间和语言 → 语言和区域 中为该语言安装“光学字符识别”组件；或在 设置 → 文档处理 → OCR 服务 → 系统 OCR 中调整语言顺序（仅第一个语言生效）/清空语言列表；也可改用其他 OCR 提供方。"
+      },
       "unknown": "OCR 过程发生错误"
     },
     "file": {
@@ -4048,6 +4147,106 @@
     "zhinao": "360 智脑",
     "zhipu": "智谱开放平台"
   },
+  "recharge": {
+    "back": "返回继续充值",
+    "coin_unit": "金币",
+    "coupon": {
+      "after_receive": "{{start}} - 领取后30天",
+      "code_prefix": "券编号：",
+      "collapse": "全部收起",
+      "expand": "全部展开",
+      "no_threshold": "无门槛",
+      "permanent": "永久有效",
+      "range": "{{start}} - {{end}}",
+      "threshold": "满{{threshold}}立减{{par}}",
+      "tip": "账户存在代金券，请勾选后使用"
+    },
+    "custom_placeholder": "其他数量",
+    "custom_suffix": "金币",
+    "direct": {
+      "confirm": "确定",
+      "content": "您已付款完成，如付款遇到问题请发起工单或联系在线客服咨询。",
+      "order_no": "订单号：",
+      "title": "温馨提示"
+    },
+    "external": {
+      "check_timeout": "已停止自动查询，付款完成后可点击下方按钮手动查询到账状态。",
+      "checking": "正在自动查询到账状态，付款完成后余额将自动刷新。",
+      "close": "我已完成付款",
+      "done": "完成",
+      "manual_check": "查询到账状态",
+      "order_no": "订单号：",
+      "paid_tip": "已确认到账，余额已刷新",
+      "refresh": "刷新余额",
+      "tip": "请在下方支付页面完成付款，完成付款后余额将自动刷新。如付款遇到问题请发起工单或联系在线客服咨询。",
+      "title": "请在支付页面完成付款"
+    },
+    "footer": {
+      "confirm": "确认充值",
+      "confirm_sub": "(支付后可开发票)",
+      "fee_tip": "(三方支付渠道存在服务费，实际付款金额以支付页面为准)",
+      "gold": "金币数量：",
+      "total": "合计金额："
+    },
+    "label": {
+      "amount": "充值额度：",
+      "coupon": "代金券：",
+      "custom": "自定义额度：",
+      "pay": "支付平台："
+    },
+    "notify": {
+      "pay_success_body": "充值金额已到账，余额已更新。",
+      "pay_success_title": "充值付款成功"
+    },
+    "pay": {
+      "paypal": "PayPal",
+      "sunrate": "第三方支付",
+      "wx": "微信支付",
+      "zfb": "支付宝"
+    },
+    "result": {
+      "tip_title": "提示"
+    },
+    "title": "账户充值",
+    "toast": {
+      "auto_best": "已自动选取最优代金券",
+      "below_par": "合计金额不能低于代金券面额",
+      "create_failed": "充值失败，请稍后重试",
+      "diff_activity": "不同活动不可叠加使用",
+      "exchange_failed": "金额换算失败，请重试",
+      "invalid_amount": "请输入有效的金额（大于等于0）",
+      "load_failed": "加载充值信息失败，请稍后重试",
+      "need_amount": "填写、选择有效金额",
+      "no_overlay": "当前代金券不可与其他代金券多张叠加使用",
+      "not_allowed": "当前账号暂不支持在线充值",
+      "open_failed": "打开支付页面失败",
+      "order_created": "订单生成成功",
+      "pay_later_user": "您好，您为平台的后付用户，暂不支持主动发起充值，如有疑问请联系您的客户经理",
+      "pay_pending": "暂未查询到支付结果，请稍后再试",
+      "pay_query_failed": "查询支付结果失败",
+      "pay_success": "支付成功",
+      "select_amount": "请选择充值金额",
+      "select_pay": "请选择支付方式",
+      "threshold": "没有达到代金券门槛",
+      "wx_qr_failed": "获取支付二维码失败",
+      "zero_amount": "当前金额已经是0金币，无需使用代金券"
+    },
+    "wx": {
+      "amount": "支付金额：",
+      "close": "关闭",
+      "countdown_prefix": "请在倒计时",
+      "countdown_suffix": "前完成支付，超时二维码失效",
+      "create_time": "创建时间：",
+      "expired": "该二维码已失效，请重新发起充值请求",
+      "manual_check": "我已完成支付",
+      "order_no": "交易单号：",
+      "paid_tip": "余额已刷新，可关闭此窗口",
+      "paid_title": "支付成功",
+      "scan_tip": "请使用微信扫描下方二维码完成支付",
+      "submit_ok": "提交成功，请尽快完成付款！",
+      "title": "微信扫码支付"
+    }
+  },
   "restore": {
     "confirm": {
       "button": "选择备份文件",
@@ -4532,6 +4731,13 @@
         "title": "功能窗口"
       }
     }
+  },
+  "session": {
+    "clientDisabled": "登录失败，请稍后重试",
+    "expired": "登录已过期，请重新登录",
+    "expiringLessThanMinute": "登录即将过期（不足 1 分钟），请及时重新登录",
+    "expiringSoon": "登录即将过期（剩余 {{minutes}} 分钟），请及时重新登录",
+    "reloginNow": "重新登录"
   },
   "settings": {
     "about": {
@@ -6418,7 +6624,7 @@
         },
         "system": {
           "win": {
-            "langs_tooltip": "依赖 Windows 提供服务，您需要在系统中下载语言包来支持相关语言。"
+            "langs_tooltip": "依赖 Windows 提供服务，您需要在系统中下载语言包来支持相关语言。仅列表中第一个语言生效；未安装对应 OCR 组件的语言会自动降级。"
           }
         },
         "tesseract": {

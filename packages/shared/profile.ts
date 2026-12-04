@@ -7,12 +7,17 @@
  * - 历史账号最多保留 `MAX_HISTORY_ACCOUNTS` 条，超出按 `lastLoginAt` LRU 淘汰（不淘汰当前登录）。
  */
 
-/** 与主进程 `ProfileBootstrap` 同构的凭据载荷（token/userInfo/serviceInfo/localUserSecret） */
+/** 与主进程 `ProfileBootstrap` 同构的凭据载荷（token/userInfo/serviceInfo/localUserSecret/tokenMeta） */
 export interface ProfileBootstrapPayload {
   token?: string
   userInfo?: string
   serviceInfo?: string
   localUserSecret?: string
+  /**
+   * token 元信息 JSON 串（{issuedAt,expiresAt,clientId?}，由渲染进程 SessionService.recordLogin 生成）。
+   * 登录时随凭据加密存储，切换身份时还原到目标 Profile，保证有效期与当前 token 严格一致。
+   */
+  tokenMeta?: string
 }
 
 /** 历史登录账号元数据（仅主进程持有完整结构） */

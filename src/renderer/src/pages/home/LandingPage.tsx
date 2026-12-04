@@ -37,7 +37,7 @@ const LANDING_EXCLUDED_TOOLS: InputBarToolType[] = ['new_topic', 'clear_topic', 
 const LandingPage: FC<Props> = ({ assistant, activeTopic, setActiveTopic }) => {
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const { openSmartMinapp } = useMinappPopup()
+  const { openSmartMinapp, handleToRecharge } = useMinappPopup()
   const { addTopic, setModel } = useAssistant(assistant.id)
   const dispatch = useAppDispatch()
   const [topLoop, setTopLoop] = useState<HomePushItem[]>([])
@@ -97,12 +97,18 @@ const LandingPage: FC<Props> = ({ assistant, activeTopic, setActiveTopic }) => {
 
   const openContentAction = useCallback(
     (action: HomeContentAction, item: HomePushItem) => {
+      // 官网充值页链接 → 桌面端原生充值弹窗，与头像浮窗入口保持一致
+      if (action.type === 'recharge') {
+        handleToRecharge()
+        return
+      }
       const safeAction = resolveHomeContentAction(action.target)
       if (!safeAction) return
       if (safeAction.type === 'route') {
         navigate(safeAction.target)
         return
       }
+      if (safeAction.type === 'recharge') return
       // https 外链不再跳系统浏览器，改为内部小程序弹窗（webview）打开，
       // 与导航栏充值/会员入口保持一致
       openSmartMinapp(
@@ -116,7 +122,7 @@ const LandingPage: FC<Props> = ({ assistant, activeTopic, setActiveTopic }) => {
         true
       )
     },
-    [navigate, openSmartMinapp, t]
+    [handleToRecharge, navigate, openSmartMinapp, t]
   )
 
   return (

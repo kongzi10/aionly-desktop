@@ -22,3 +22,9 @@ export const FEATURE_SELECT_MODEL_QUOTA_TABS = true
 
 /** 选择模型弹窗「免费体验」页签入口：产品要求暂时屏蔽（隐藏页签按钮并锁定按量付费页签，功能代码保留）。下周放开时改回 true 即可 */
 export const FEATURE_FREE_TRIAL_TAB = false
+
+/** 客户端 Token 时效管理总开关（统一 401 失效处理 + 有效期记录 + 到期提醒；见 docs/客户端token时效管理接入/客户端token时效管理接入开发文档.md §7。关闭=应急回滚：仅业务码 401 走原流程，HTTP 401 不处理、不巡检） */
+export const FEATURE_TOKEN_SESSION_MANAGE = true
+
+/** 活跃保活（窗口可见 + 在线 + 近 5 分钟有交互时每 10 分钟发一次轻量请求，避免 30 分钟活跃超时）。仅受 FEATURE_TOKEN_SESSION_MANAGE 管辖，可单独关闭不影响其它能力 */
+export const FEATURE_TOKEN_KEEPALIVE = true

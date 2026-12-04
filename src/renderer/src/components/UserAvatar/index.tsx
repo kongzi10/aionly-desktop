@@ -135,7 +135,7 @@ const MenuItem = styled.div<{ theme: string }>`
 
 const UserAvatar: React.FC<Props> = () => {
   const { t } = useTranslation()
-  const { hideMinappPopup, closeAllMinapps } = useMinappPopup()
+  const { hideMinappPopup, closeAllMinapps, handleToRecharge } = useMinappPopup()
   const userInfo: any = useAppSelector(selectUserInfo)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
@@ -188,6 +188,10 @@ const UserAvatar: React.FC<Props> = () => {
   const overlayAction = current?.kind === 'push' ? resolveHomeContentAction(current.buttonUrl) : null
   const openOverlayAction = () => {
     if (!overlayAction) return
+    if (overlayAction.type === 'recharge') {
+      handleToRecharge()
+      return
+    }
     if (overlayAction.type === 'route') navigate(overlayAction.target)
     else void window.api.shell.openExternal(overlayAction.target)
   }

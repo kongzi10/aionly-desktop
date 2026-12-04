@@ -2,6 +2,11 @@ import { loggerService } from '@logger'
 import { useTheme } from '@renderer/context/ThemeProvider'
 import { useSettings } from '@renderer/hooks/useSettings'
 import { authStorage, getProfileWebviewPartition } from '@renderer/services/ProfileStorageService'
+import {
+  handleAuthFailure,
+  SESSION_EXPIRED_EVENT,
+  SESSION_TOKEN_CHANGED_EVENT
+} from '@renderer/services/SessionService'
 import { USER_UI_HOST, WEB_UI_HOST } from '@shared/config/constant'
 import type { WebviewTag } from 'electron'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
@@ -322,10 +327,39 @@ const WebviewContainer = memo(
       // 在dom-ready 时发送
       webviewRef.current.addEventListener('dom-ready', sendInitData)
 
+      // 重新登录 / 切换身份后 token 更新：重发 app-config，修复 webview 内继续持有旧 token 的问题
+      const handleTokenChanged = () => sendInitData()
+      window.addEventListener(SESSION_TOKEN_CHANGED_EVENT, handleTokenChanged)
+
       return () => {
+        window.removeEventListener(SESSION_TOKEN_CHANGED_EVENT, handleTokenChanged)
         webviewRef.current?.removeEventListener('dom-ready', sendInitData)
       }
     }, [url, appid, buildAppConfig])
+
+    // 登录态失效联动（docs/客户端token时效管理接入 §3.7）：
+    // 1) 桌面端失效后向 webview 广播 session-expired，qt 收到后停止请求并展示占位，不在 webview 内跳登录页
+    // 2) webview 内 qt 自行检测到 401 时通过 sendToHost('session-expired') 通知桌面端，统一走失效流程
+    useEffect(() => {
+      if (!webviewRef.current) return
+
+      const handleSessionExpired = () => {
+        logger.warn(`[WebviewContainer] Broadcast session-expired to webview ${appid}`)
+        webviewRef.current?.send('session-expired')
+      }
+      const handleIpcMessage = (event: Electron.IpcMessageEvent) => {
+        if (event?.channel !== 'session-expired') return
+        logger.warn(`[WebviewContainer] Received session-expired from webview ${appid}`)
+        handleAuthFailure({ reason: 'biz-401' })
+      }
+
+      window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+      webviewRef.current.addEventListener('ipc-message', handleIpcMessage)
+      return () => {
+        window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+        webviewRef.current?.removeEventListener('ipc-message', handleIpcMessage)
+      }
+    }, [appid])
 
     // Popups opened by this webview (e.g. the payment /payResult window) share the session but
     // have no preload bridge of their own. When the main process reports one on an allowed host,

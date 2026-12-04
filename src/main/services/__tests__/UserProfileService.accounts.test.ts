@@ -5,7 +5,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { MAX_HISTORY_ACCOUNTS } from '@shared/profile'
+import { MAX_HISTORY_ACCOUNTS, type UpsertAccountRequest } from '@shared/profile'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('node:fs')
@@ -17,10 +17,10 @@ const registryPath = (root: string): string => path.join(root, 'Global', 'profil
 
 const readRegistryFile = async (root: string): Promise<any> => JSON.parse(await fs.readFile(registryPath(root), 'utf8'))
 
-const makeUpsert = (index: number) => ({
+const makeUpsert = (index: number): UpsertAccountRequest => ({
   userId: `user-${index}`,
   account: index % 2 === 0 ? `1521234710${index}` : `user${index}@example.com`,
-  accountType: (index % 3 === 0 ? 'sub' : 'main') as 'main' | 'sub',
+  accountType: index % 3 === 0 ? 'sub' : 'main',
   nickName: `用户${index}`,
   avatarUrl: index % 2 === 0 ? `https://cdn.example.com/avatar/${index}.png` : '',
   accountId: `100${index}`,
@@ -98,6 +98,23 @@ describe('UserProfileService accounts (切换身份)', () => {
     delete (service as any).registry.credentials[firstId]
     expect(() => service.prepareSwitch(firstId)).toThrow(/CREDENTIAL_MISSING/)
     expect(() => service.prepareSwitch('not-exist-profile')).toThrow(/ACCOUNT_NOT_FOUND/)
+  })
+
+  it('bootstrap 携带 tokenMeta 时随长期凭据加密存储，prepareSwitch 原样解出', async () => {
+    const service = new UserProfileService(root)
+    const tokenMeta = JSON.stringify({ issuedAt: 1_700_000_000_000, expiresAt: 1_700_003_600_000 })
+    await service.upsertAccount({
+      ...makeUpsert(1),
+      bootstrap: { ...makeUpsert(1).bootstrap, tokenMeta }
+    })
+    const profileId = service.getProfile('user-1').id
+
+    const prepared = service.prepareSwitch(profileId)
+
+    expect(prepared.bootstrap.tokenMeta).toBe(tokenMeta)
+    // 一次性启动凭据同样携带（启动恢复链路）
+    const consumed = service.consumeBootstrap(profileId)
+    expect(consumed?.tokenMeta).toBe(tokenMeta)
   })
 
   it('removeAccount 删除列表项与凭据、拒绝删除当前登录、保留数据目录', async () => {

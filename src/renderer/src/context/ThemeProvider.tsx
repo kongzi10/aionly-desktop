@@ -91,6 +91,21 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     void window.api.setTheme(settedTheme)
   }, [settedTheme])
 
+  // 主进程 nativeTheme 在启动时已按用户设置就绪，不会触发 updated 事件，
+  // 渲染端初始值取自系统主题，需主动查询一次实际主题进行校正
+  useEffect(() => {
+    let mounted = true
+    window.api
+      .getTheme()
+      .then((theme) => {
+        if (mounted && theme) setActualTheme(theme)
+      })
+      .catch(() => {})
+    return () => {
+      mounted = false
+    }
+  }, [])
+
   return (
     <ThemeContext value={{ theme: actualTheme, settedTheme, toggleTheme, setTheme: setSettedTheme }}>
       {children}

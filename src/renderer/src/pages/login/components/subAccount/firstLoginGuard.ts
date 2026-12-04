@@ -2,6 +2,7 @@ import { loggerService } from '@logger'
 import { checkForceUpdatePwdApi } from '@renderer/api/login'
 import { FEATURE_SUB_FORCE_UPDATE_PWD } from '@renderer/config/featureFlags'
 import i18n from '@renderer/i18n'
+import { type LoginRecordSource, recordLogin } from '@renderer/services/SessionService'
 
 import ForceUpdatePwdModal from './ForceUpdatePwdModal'
 
@@ -16,6 +17,8 @@ export type GuardResult = 'entered' | 'switch' | 'fail'
  * 保证「命中强制改密的临时 token 永不持久化」（安全要求）。
  */
 let pendingToken: string | undefined
+/** 待提交的登录响应（仅内存）：落 token 时同步记录有效期 expire_in，与 token 生命周期一致 */
+let pendingLoginVo: LoginRecordSource | undefined
 
 /**
  * 子账号登录成功后的首登强制改密守卫编排。
@@ -32,19 +35,25 @@ let pendingToken: string | undefined
  * @param params 子账号名与主账号标识（与 loginApi 入参一致）
  * @param accessToken loginApi 返回的临时 token（暂存内存）
  * @param onEntered 进入系统的回调（组件内 handleLoginSuccess，负责读取 localStorage token）
+ * @param loginVo 登录响应原文：落 token 时读取 expire_in / client_id 记录有效期
  */
 export async function guardAndFinish(
   params: { username: string; phoneNumber: string },
   accessToken: string,
-  onEntered: (username: string) => Promise<void>
+  onEntered: (username: string) => Promise<void>,
+  loginVo?: LoginRecordSource
 ): Promise<GuardResult> {
   const { username, phoneNumber } = params
   pendingToken = accessToken
+  pendingLoginVo = loginVo
 
   const finish = async (): Promise<GuardResult> => {
     if (pendingToken) {
       localStorage.setItem('token', pendingToken)
+      // 与 token 同步记录有效期（expire_in 秒 → 毫秒到期时间戳），供到期巡检使用
+      recordLogin(pendingLoginVo ?? { access_token: pendingToken })
       pendingToken = undefined
+      pendingLoginVo = undefined
     }
     await onEntered(username)
     return 'entered'
@@ -59,7 +68,7 @@ export async function guardAndFinish(
   let needUpdatePwd = false
   try {
     const chk = await checkForceUpdatePwdApi({ userName: username, phoneNumber })
-    needUpdatePwd = (chk as any)?.data?.needUpdatePwd === true
+    needUpdatePwd = chk?.data?.needUpdatePwd === true
     logger.info('子账号首登强制改密 check', { userName: username, phoneNumber, needUpdatePwd })
   } catch (e) {
     // fail-closed：检查失败不放行、不进入、不落 token

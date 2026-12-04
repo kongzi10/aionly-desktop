@@ -8,6 +8,7 @@ import { useFetchAndSetupModels } from '@renderer/hooks/useAiOnlyModels'
 import i18n from '@renderer/i18n'
 import { applyProfileSwitch } from '@renderer/services/ProfileLifecycleService'
 import { profileStorage } from '@renderer/services/ProfileStorageService'
+import type { LoginRecordWithToken } from '@renderer/services/SessionService'
 import { store } from '@renderer/store'
 import { updateProvider as updateProviderAction } from '@renderer/store/llm'
 import { setApiKey, setUserInfo } from '@renderer/store/user'
@@ -164,15 +165,16 @@ export const SubAccountLogin: React.FC<SubAccountLoginProps> = (props) => {
   const showBindPhoneEmail = useCallback(() => {
     verifyType.current = 'bind'
     // 绑定路径登录成功后不再直接落 token，改由首登强制改密守卫统一编排（token 暂存内存，通过后才落盘）
-    const onLoginOk = async (accessToken: string) => {
+    const onLoginOk = async (loginVo: LoginRecordWithToken) => {
       // 先关闭绑定弹窗并等待其关闭动画结束，避免与强制改密弹窗遮罩叠加
       BindPhoneEmailModal.hide()
       await new Promise((r) => setTimeout(r, 200))
       const values = form.getFieldsValue()
       const guardResult = await guardAndFinish(
         { username: values.username || '', phoneNumber: values.phoneNumber || '' },
-        accessToken,
-        handleLoginSuccess
+        loginVo.access_token,
+        handleLoginSuccess,
+        loginVo
       )
       if (guardResult === 'switch') {
         form.setFieldsValue({ password: '' })
@@ -270,7 +272,8 @@ export const SubAccountLogin: React.FC<SubAccountLoginProps> = (props) => {
             const guardResult = await guardAndFinish(
               { username: userName, phoneNumber },
               data.access_token,
-              handleLoginSuccess
+              handleLoginSuccess,
+              data
             )
             if (guardResult === 'switch') {
               form.setFieldsValue({ password: '' })

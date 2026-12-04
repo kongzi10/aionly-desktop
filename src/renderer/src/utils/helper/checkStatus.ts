@@ -10,9 +10,7 @@ export const checkStatus = (status, msg, showError) => {
     case 400:
       message.error('请求失败！请您稍后重试')
       break
-    case 401:
-      message.error('请您先注册/登录')
-      break
+    // 401 由 request.ts 响应拦截器先行拦截并走统一登录态失效流程（SessionService.handleAuthFailure），不再在此处理
     case 403:
       message.error('当前账号无权限访问！')
       break

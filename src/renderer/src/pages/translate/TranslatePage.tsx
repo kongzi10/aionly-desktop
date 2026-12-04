@@ -48,7 +48,7 @@ import { Button, Flex, Popover, Tooltip } from 'antd'
 import type { TextAreaRef } from 'antd/es/input/TextArea'
 import TextArea from 'antd/es/input/TextArea'
 import { isEmpty, throttle } from 'lodash'
-import { Check, FolderClock, Settings2, UploadIcon } from 'lucide-react'
+import { Check, FolderClock, Settings2, UploadIcon, X } from 'lucide-react'
 import type { FC } from 'react'
 import React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -64,6 +64,8 @@ const logger = loggerService.withContext('TranslatePage')
 // cache variables
 let _sourceLanguage: TranslateLanguage | 'auto' = 'auto'
 let _targetLanguage = LanguagesEnum.enUS
+
+const ClearIcon = <X size={16} />
 
 const TranslatePage: FC = () => {
   // hooks
@@ -599,6 +601,7 @@ const TranslatePage: FC = () => {
       }
       await processFile(file)
     } catch (e) {
+      if ((e as { ocrToastHandled?: boolean })?.ocrToastHandled) return
       logger.error('Unknown error when selecting file.', e as Error)
       window.toast.error(formatErrorMessageWithPrefix(e, t('translate.files.error.unknown')))
     } finally {
@@ -714,8 +717,11 @@ const TranslatePage: FC = () => {
           }
           await processFile(selectedFile)
         } catch (error) {
-          logger.error('onPaste:', error as Error)
-          window.toast.error(t('chat.input.file_error'))
+          // OCR 语言不可用的错误已由 useOcr 统一弹 toast，这里不再重复提示
+          if (!(error as { ocrToastHandled?: boolean })?.ocrToastHandled) {
+            logger.error('onPaste:', error as Error)
+            window.toast.error(t('chat.input.file_error'))
+          }
         }
       }
       setIsProcessing(false)
@@ -847,7 +853,7 @@ const TranslatePage: FC = () => {
               onPaste={onPaste}
               disabled={translating}
               spellCheck={false}
-              allowClear
+              allowClear={{ clearIcon: <Tooltip title={t('common.clear')}>{ClearIcon}</Tooltip> }}
             />
             <Footer>
               <Tooltip title={t('common.upload_files')} placement="top">
@@ -941,7 +947,8 @@ const InputContainer = styled.div<{ $dragging: boolean }>`
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 8px 4px 4px;
+  /* 上、右不留内边距，让清除按钮贴近右上角；底部内边距由 Footer 承担 */
+  padding: 8px 0 0 4px;
   border: 1px solid var(--color-border-soft);
   border-radius: 12px;
   background: var(--color-background-soft);
@@ -992,12 +999,50 @@ const Textarea = styled(TextArea)`
   border-radius: 0;
   .ant-input {
     resize: none;
-    padding: 4px 16px;
+    /* 右侧预留清除按钮空间，避免文本与图标重叠 */
+    padding: 4px 36px 4px 16px;
     font-size: 14px;
     line-height: 1.7;
   }
-  .ant-input-clear-icon {
-    font-size: 16px;
+  .ant-input-suffix {
+    /* 方案一：极简幽灵图标
+     * 默认隐藏，悬停输入框 / 聚焦时淡入；无边框、无底色 */
+    .ant-input-clear-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      top: 2px;
+      inset-inline-end: 2px;
+      width: 28px;
+      height: 28px;
+      font-size: 16px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--color-text-3);
+      opacity: 0;
+      transition:
+        opacity 0.2s ease,
+        color 0.2s ease,
+        background-color 0.2s ease,
+        transform 0.2s ease;
+    }
+    .ant-input-clear-icon-hidden {
+      display: none;
+    }
+  }
+  &:hover .ant-input-clear-icon,
+  &:focus-within .ant-input-clear-icon,
+  .ant-input-clear-icon:focus-visible {
+    opacity: 1;
+  }
+  .ant-input-clear-icon:hover {
+    color: var(--color-text-2);
+    background: var(--color-background-mute);
+  }
+  .ant-input-clear-icon:active {
+    color: var(--color-text-1);
+    transform: scale(0.92);
   }
 `
 
@@ -1007,7 +1052,7 @@ const Footer = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 2px 8px 0;
+  padding: 2px 8px 4px;
 `
 
 const TokenText = styled.span`

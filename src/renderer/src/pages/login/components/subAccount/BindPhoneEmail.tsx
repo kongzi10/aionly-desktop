@@ -3,6 +3,7 @@ import Verify from '@renderer/components/verifition/Verify'
 import { SubAccountLoginProvider } from '@renderer/pages/login/contexts/SubAccountContext'
 import { applyProfileSwitch } from '@renderer/services/ProfileLifecycleService'
 import { applySessionData, fetchSessionData } from '@renderer/services/sessionBootstrap'
+import type { LoginRecordWithToken } from '@renderer/services/SessionService'
 import type { FormInstance, TabsProps } from 'antd'
 import { Button, Flex, Modal } from 'antd'
 import { Tabs } from 'antd'
@@ -17,8 +18,8 @@ import type { PhoneBindRef } from './PhoneBind'
 import PhoneBind from './PhoneBind'
 import type { SubAccountLoginFieldType } from './SubAccountLogin'
 
-/** 登录成功回调（首登强制改密守卫）：提供时绑定组件不再直接落 token，改为上抛 accessToken 由守卫编排 */
-type OnLoginOk = (accessToken: string) => Promise<unknown> | void
+/** 登录成功回调（首登强制改密守卫）：提供时绑定组件不再直接落 token，改为上抛登录响应由守卫编排 */
+type OnLoginOk = (loginVo: LoginRecordWithToken) => Promise<unknown> | void
 
 interface Props {
   resolve?: (data: any) => void

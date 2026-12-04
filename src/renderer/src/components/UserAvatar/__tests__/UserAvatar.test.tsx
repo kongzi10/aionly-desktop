@@ -3,6 +3,7 @@ import { type NewModelPushItem, useNewShelfModelPush } from '@renderer/hooks/use
 import type { HomePushItem } from '@renderer/pages/home/homeContent'
 import { getHomePushList } from '@renderer/pages/home/homeContentApi'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
+import { USER_UI_HOST } from '@shared/config/constant'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +16,8 @@ const mockRemoveActivated = vi.hoisted(() => vi.fn())
 // window.modal / window.toast 桩：测试环境无 AntdProvider 注入
 const mockModalWarning = vi.hoisted(() => vi.fn())
 const mockToastSuccess = vi.hoisted(() => vi.fn())
+// 原生充值弹窗入口桩（useMinappPopup.handleToRecharge）
+const mockHandleToRecharge = vi.hoisted(() => vi.fn())
 vi.mock('@renderer/hooks/useNewShelfModelPush', () => ({
   NEW_MODEL_PUSH_MAX: 3,
   useNewShelfModelPush: vi.fn(() => ({
@@ -43,7 +46,11 @@ vi.mock('@renderer/store/user', () => ({
 }))
 vi.mock('@renderer/context/ThemeProvider', () => ({ useTheme: () => ({ theme: 'light' }) }))
 vi.mock('@renderer/hooks/useMinappPopup', () => ({
-  useMinappPopup: () => ({ hideMinappPopup: vi.fn(), closeAllMinapps: vi.fn() })
+  useMinappPopup: () => ({
+    hideMinappPopup: vi.fn(),
+    closeAllMinapps: vi.fn(),
+    handleToRecharge: mockHandleToRecharge
+  })
 }))
 vi.mock('@renderer/hooks/useRuntime', () => ({
   useRuntime: () => ({ minappShow: false }),
@@ -175,6 +182,30 @@ describe('UserAvatar overlay', () => {
     fireEvent.click(action)
 
     expect(await screen.findByText('token-plan-page')).toBeInTheDocument()
+  })
+
+  it('opens the native recharge popup instead of an external link when the action is the official recharge page', async () => {
+    const origin = new URL(USER_UI_HOST).origin
+    const rechargePush: HomePushItem = {
+      id: 're1',
+      pushType: 'avatar_overlay',
+      title: '新人金币充值福利',
+      description: '新用户首充优惠',
+      buttonText: '金币充值',
+      buttonUrl: `${origin}/login?redirect=/recharge`
+    }
+    vi.mocked(getHomePushList).mockResolvedValue([rechargePush])
+    const openExternal = vi.fn()
+    Object.assign(window, { api: { shell: { openExternal } } })
+    mockHandleToRecharge.mockReset()
+
+    renderAvatar()
+
+    const action = await screen.findByRole('button', { name: '金币充值' })
+    fireEvent.click(action)
+
+    await waitFor(() => expect(mockHandleToRecharge).toHaveBeenCalledTimes(1))
+    expect(openExternal).not.toHaveBeenCalled()
   })
 })
 

@@ -31,6 +31,8 @@ export interface ProfileBootstrap {
   userInfo?: string
   serviceInfo?: string
   localUserSecret?: string
+  /** token 元信息 JSON 串（渲染进程 SessionService 生成），切换身份时随凭据还原 */
+  tokenMeta?: string
 }
 
 type MigrationState = 'pending' | 'copying' | 'verified' | 'committed' | 'cleanup_pending' | 'completed' | 'failed'
@@ -72,7 +74,7 @@ interface UserProfileServiceOptions {
   decodeBootstrap?: (encoded: string) => ProfileBootstrap
 }
 
-const AUTH_BOOTSTRAP_KEYS = ['token', 'userInfo', 'serviceInfo', 'localUserSecret'] as const
+const AUTH_BOOTSTRAP_KEYS = ['token', 'userInfo', 'serviceInfo', 'localUserSecret', 'tokenMeta'] as const
 const PROFILE_HASH_LENGTH = 32
 
 const emptyRegistry = (): ProfileRegistry => ({
@@ -240,7 +242,7 @@ export class UserProfileService {
     if (!userId) throw new Error('Invalid profile user id')
 
     // 展开为对象字面量并标注 Record，使 ProfileBootstrapPayload 满足 activateUnlocked/filterBootstrap 的索引签名要求
-    const bootstrap: Record<string, string | undefined> = { ...(req.bootstrap ?? {}) }
+    const bootstrap: Record<string, string | undefined> = { ...req.bootstrap }
     const profile = await this.activateUnlocked(userId, bootstrap)
 
     this.registry.accounts[profile.id] = {

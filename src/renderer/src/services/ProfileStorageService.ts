@@ -1,5 +1,8 @@
 export const ACTIVE_PROFILE_STORAGE_KEY = 'aionly:active-profile-id'
 
+/** token 有效期元信息键（与 token 同命名空间，随 token 一并清理） */
+export const AUTH_TOKEN_META_KEY = 'tokenMeta'
+
 const PROFILE_ID_PATTERN = /^[a-f0-9]{32}$/
 
 export function getActiveProfileId(storage: Storage = localStorage): string | null {
@@ -61,15 +64,25 @@ export const authStorage = {
   removeItem(key: string): void {
     if (key === 'token' && localStorage.getItem(key) !== null) {
       localStorage.removeItem(key)
+      removeTokenMeta()
       return
     }
     const profileId = getActiveProfileId()
     localStorage.removeItem(profileId ? `profile:${profileId}:${key}` : key)
+    // token 与 tokenMeta 生命周期绑定：任何路径清 token 时同步清理有效期元信息
+    if (key === 'token') removeTokenMeta()
   }
+}
+
+/** tokenMeta 与 token 同命名空间；登出态（无激活 Profile）时直接清平铺 key */
+function removeTokenMeta(): void {
+  const profileId = getActiveProfileId()
+  localStorage.removeItem(profileId ? `profile:${profileId}:${AUTH_TOKEN_META_KEY}` : AUTH_TOKEN_META_KEY)
 }
 
 export function clearAuthTokenIfCurrent(expectedToken: string | null | undefined): boolean {
   if (!expectedToken || authStorage.getItem('token') !== expectedToken) return false
   authStorage.removeItem('token')
+  authStorage.removeItem(AUTH_TOKEN_META_KEY)
   return true
 }

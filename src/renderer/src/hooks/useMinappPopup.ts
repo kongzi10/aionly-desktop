@@ -1,4 +1,6 @@
 import aiOnlyPng from '@renderer/assets/images/logo.png'
+import MembershipPopup from '@renderer/components/membership/MembershipPopup'
+import RechargePopup from '@renderer/components/recharge/RechargePopup'
 import { allMinApps } from '@renderer/config/minapps'
 import { useRuntime } from '@renderer/hooks/useRuntime'
 import { useSettings } from '@renderer/hooks/useSettings' // 使用设置中的值
@@ -14,6 +16,7 @@ import {
 import type { MinAppType } from '@renderer/types'
 import { providerBills, providerCharge } from '@renderer/utils/oauth'
 import { clearWebviewState } from '@renderer/utils/webviewStateManager'
+import { USER_UI_HOST } from '@shared/config/constant'
 import { t } from 'i18next'
 import { LRUCache } from 'lru-cache'
 import { useCallback } from 'react'
@@ -213,8 +216,13 @@ export const useMinappPopup = () => {
     [openMinappKeepAlive]
   )
 
-  // 充值
-  const handleToRecharge = (config: any) => {
+  // 充值：默认打开桌面端原生弹窗；URL 带 ?webviewRecharge=1 时回退 WebView 内嵌网站充值页（兜底）
+  const handleToRecharge = (config?: any) => {
+    const useWebViewFallback = new URLSearchParams(window.location.search).get('webviewRecharge') === '1'
+    if (!useWebViewFallback) {
+      void RechargePopup.show()
+      return
+    }
     const rechargeConfig = providerCharge('aionly')
     const app: MinAppType = {
       id: 'recharge',
@@ -222,6 +230,24 @@ export const useMinappPopup = () => {
       logo: aiOnlyPng,
       supportedRegions: ['CN', 'Global'],
       url: config?.url ?? rechargeConfig.url
+    }
+    openSmartMinapp(app, true)
+  }
+
+  // 开通会员：默认打开桌面端原生弹窗；URL 带 ?webviewVip=1 时回退 WebView 内嵌网站会员页（兜底）
+  const handleToMembership = (config?: any) => {
+    const useWebViewFallback = new URLSearchParams(window.location.search).get('webviewVip') === '1'
+    if (!useWebViewFallback) {
+      void MembershipPopup.show()
+      return
+    }
+    const app: MinAppType = {
+      id: 'vip',
+      name: t('navbar.open_membership'),
+      nameKey: 'navbar.open_membership',
+      logo: aiOnlyPng,
+      supportedRegions: ['CN', 'Global'],
+      url: config?.url ?? `${USER_UI_HOST}/vip`
     }
     openSmartMinapp(app, true)
   }
@@ -251,6 +277,7 @@ export const useMinappPopup = () => {
     minAppsCache,
     handleToShowCustomApp,
     handleToRecharge,
+    handleToMembership,
     handleToBillManagement
   }
 }

@@ -3,6 +3,7 @@ import { loggerService } from '@logger'
 import { loginApi, qrcodeGenerateApi, qrcodeStatusApi } from '@renderer/api/login'
 import { getScanLoginUrl } from '@renderer/config/constant'
 import i18n from '@renderer/i18n'
+import { recordLogin } from '@renderer/services/SessionService'
 import { Button, Spin } from 'antd'
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -157,6 +158,7 @@ export const QrcodeLogin = ({ active, onSuccess, setLoading }: QrcodeLoginProps)
       const data = res?.data
       if (data?.access_token) {
         localStorage.setItem('token', data.access_token)
+        recordLogin(data)
         await callbacksRef.current.onSuccess?.()
       } else {
         logger.error('no access_token in login response', { hasResponse: !!res, code: res?.code, msg: res?.msg })

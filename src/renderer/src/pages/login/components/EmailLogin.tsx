@@ -1,6 +1,7 @@
 import { loggerService } from '@logger'
 import { captchaEnabledApi, emailCaptchaApi, loginApi } from '@renderer/api/login'
 import i18n from '@renderer/i18n'
+import { recordLogin } from '@renderer/services/SessionService'
 import { Button, Form, type FormProps, Input, message } from 'antd'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import styled from 'styled-components'
@@ -80,6 +81,7 @@ export const EmailLogin = ({ ref, ...props }: EmailLoginProps) => {
       const { data } = await loginApi(emailForm)
       if (data && data.access_token) {
         localStorage.setItem('token', data.access_token)
+        recordLogin(data)
         await props.onSuccess?.(emailForm.email)
       }
     } catch (error: any) {

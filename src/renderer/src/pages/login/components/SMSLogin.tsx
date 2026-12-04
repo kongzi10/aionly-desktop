@@ -1,6 +1,7 @@
 import { loggerService } from '@logger'
 import { captchaEnabledApi, loginApi, smsCaptchaAndTokenApi } from '@renderer/api/login'
 import i18n from '@renderer/i18n'
+import { recordLogin } from '@renderer/services/SessionService'
 import type { FormProps } from 'antd'
 import { Button, Form, Input, message, Space } from 'antd'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
@@ -81,6 +82,7 @@ export const SMSLogin = ({ ref, ...props }: LoginFormProps) => {
       const { data } = await loginApi(codeForm)
       if (data && data.access_token) {
         localStorage.setItem('token', data.access_token)
+        recordLogin(data)
         await props.onSuccess?.(codeForm.phonenumber)
       }
     } catch (error: any) {

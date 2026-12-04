@@ -31,7 +31,9 @@ const systemOcr: OcrSystemProvider = {
   id: 'system',
   name: 'System',
   config: {
-    langs: isWin ? ['en-us'] : undefined
+    // 不指定语言时，Windows OCR 使用系统当前用户的首选语言，
+    // 避免硬编码 'en-us' 在未安装英文 OCR 组件的机器上报伪错误
+    langs: undefined
   },
   capabilities: {
     image: true

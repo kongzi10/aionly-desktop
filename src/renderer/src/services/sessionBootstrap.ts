@@ -14,6 +14,7 @@ import { getApikeyByUserId, getUserProfileApi } from '@renderer/api/login'
 import { setupModelsForCurrentUser } from '@renderer/hooks/useAiOnlyModels'
 import { profileStorage } from '@renderer/services/ProfileStorageService'
 import { refreshServiceInfo } from '@renderer/services/serviceInfoService'
+import { handleAuthFailure } from '@renderer/services/SessionService'
 import { store } from '@renderer/store'
 import { updateProvider as updateProviderAction } from '@renderer/store/llm'
 import { setApiKey, setMyBalance, setUserInfo } from '@renderer/store/user'
@@ -28,12 +29,30 @@ export interface SessionBootstrapData {
 
 /**
  * 查询并组装当前登录态的会话数据。
- * @returns null 表示会话过期（401，请求层已全局处理跳转）
+ * 启动恢复 / 切换身份时用本请求作为主动校验：收到 401（HTTP 或业务码）即走统一失效流程，
+ * 而非静默返回 null（docs/客户端token时效管理接入 §3.6）。
+ * @param options.silent 切换身份场景由调用方自行提示（identity.expiredRelogin），不弹全局 toast
+ * @returns null 表示会话过期（已走统一失效流程并跳转 #/login）
  */
-export async function fetchSessionData(): Promise<SessionBootstrapData | null> {
-  const res = await getUserProfileApi()
-  // 业务码 401 时请求层 resolve(undefined)：视为会话过期
-  if (!res || !res.data) return null
+export async function fetchSessionData(options: { silent?: boolean } = {}): Promise<SessionBootstrapData | null> {
+  const onAuthFailure = () =>
+    handleAuthFailure({ url: '/bus/userProfile/profile', reason: 'bootstrap', silent: options.silent })
+  let res
+  try {
+    res = await getUserProfileApi(options.silent ? { silentAuth: true } : {})
+  } catch (e: any) {
+    // HTTP 401：request.ts 已调用 handleAuthFailure（非 silent）；切换身份场景需静默，故仍兜底一次
+    if (e?.response?.status === 401) {
+      onAuthFailure()
+      return null
+    }
+    throw e
+  }
+  // 业务码 401：回滚模式下请求层 resolve(undefined)；统一再触发一次 bootstrap 失效处理（幂等）
+  if (!res || !res.data) {
+    onAuthFailure()
+    return null
+  }
   const user_data = res.data?.user
   const balance = await getFinanceInfo()
 
@@ -68,7 +87,7 @@ export function applySessionData(data: SessionBootstrapData): void {
 
 /**
  * 切换身份后的会话初始化：先用 bootstrap 缓存数据点亮 UI，
- * 再拉取服务端数据刷新并校验会话（顺带触发 401 全局处理）。
+ * 再拉取服务端数据刷新并校验会话（401 时静默走统一失效流程，由调用方负责提示）。
  * @returns 'ok' 服务端校验通过；'expired' 会话过期（401）；'offline' 网络异常（保留缓存数据，不阻塞切换）
  */
 export async function initializeSwitchedSession(
@@ -88,7 +107,8 @@ export async function initializeSwitchedSession(
 
   let fresh: SessionBootstrapData | null
   try {
-    fresh = await fetchSessionData()
+    // silent：切换身份失效时由 useIdentitySwitch 提示 identity.expiredRelogin，不弹全局 toast
+    fresh = await fetchSessionData({ silent: true })
   } catch {
     // 网络异常：离线容错，保留缓存数据进入首页（文档 #7 本地完成切换）
     await setupModelsForCurrentUser(10, userId).catch(() => undefined)

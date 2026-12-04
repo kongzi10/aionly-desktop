@@ -46,7 +46,7 @@ export function isHiddenOmniOrDecisionModel(model: Pick<UnopenedPayLaterModel, '
   return String(omniModality) === '1' || String(omniModality) === '2'
 }
 
-/** 候选池过滤：属性可开通 + 非全模态/决策模型 + 有调用权限 +（非 VIP 专享 或 有 VIP 权限），与 AddModelPopup 的置灰规则保持一致 */
+/** 候选池过滤：属性可开通 + 非全模态/决策模型 + 有调用权限 +（非 VIP 专享 或 有 VIP 权限）；与 AddModelPopup 口径一致（无调用权限的模型在弹窗中直接隐藏，VIP 无权限的置灰） */
 export function isActivatableModel(model: UnopenedPayLaterModel): boolean {
   if (!model || model.id === null || model.id === undefined || model.id === '') return false
   if (!model.modelName) return false

@@ -5,6 +5,7 @@ import i18n from '@renderer/i18n'
 import { Agreements } from '@renderer/pages/login/components/Agreements'
 import { inferLoginTab, takePendingLoginAccount } from '@renderer/services/identityPrefill'
 import { applyProfileSwitch } from '@renderer/services/ProfileLifecycleService'
+import { AUTH_TOKEN_META_KEY } from '@renderer/services/ProfileStorageService'
 import { applySessionData, fetchSessionData } from '@renderer/services/sessionBootstrap'
 import { APP_PROTOCOL } from '@shared/config/constant'
 import type { TabsProps } from 'antd'
@@ -132,10 +133,13 @@ export const LoginForm = (_props: LoginFormProps) => {
       }
       // serviceInfo 不再随 bootstrap 携带（明文 key 读取存在 Layout 拉取未返回的竞态）；
       // 登录/切换后由 refreshServiceInfo() 统一拉取写入 profile 隔离存储
+      // tokenMeta 由登录子组件 onLoginOk → recordLogin 写入裸键（与 token 同命名空间），
+      // 随凭据加密存储，切换身份时还原，保证有效期与 token 严格一致
       const bootstrap = {
         token: localStorage.getItem('token') || undefined,
         userInfo: JSON.stringify(userData || {}),
-        localUserSecret: secretKey || undefined
+        localUserSecret: secretKey || undefined,
+        tokenMeta: localStorage.getItem(AUTH_TOKEN_META_KEY) || undefined
       }
       // 开关开启：upsertAccount 内部复用 activate 编排，同时写入历史账号元数据与长期凭据；
       // 开关关闭：保持改造前 activate 行为（可一键回滚）

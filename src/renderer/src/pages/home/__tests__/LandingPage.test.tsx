@@ -1,5 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
+import type * as AssistantServiceModule from '@renderer/services/AssistantService'
 import type { Assistant, Topic } from '@renderer/types'
+import { USER_UI_HOST } from '@shared/config/constant'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { Provider } from 'react-redux'
@@ -12,6 +14,7 @@ const {
   getPushListMock,
   ensureModelsMock,
   openSmartMinappMock,
+  handleToRechargeMock,
   isReusableEmptyTopicMock,
   dbTopicsAddMock,
   addTopicMock,
@@ -20,6 +23,7 @@ const {
   getPushListMock: vi.fn(),
   ensureModelsMock: vi.fn(),
   openSmartMinappMock: vi.fn(),
+  handleToRechargeMock: vi.fn(),
   isReusableEmptyTopicMock: vi.fn(),
   dbTopicsAddMock: vi.fn(),
   addTopicMock: vi.fn(),
@@ -28,7 +32,7 @@ const {
 vi.mock('../homeContentApi', () => ({ getHomePushList: getPushListMock }))
 vi.mock('@renderer/hooks/useAiOnlyModels', () => ({ ensureAiOnlyModelsLoaded: ensureModelsMock }))
 vi.mock('@renderer/hooks/useMinappPopup', () => ({
-  useMinappPopup: () => ({ openSmartMinapp: openSmartMinappMock })
+  useMinappPopup: () => ({ openSmartMinapp: openSmartMinappMock, handleToRecharge: handleToRechargeMock })
 }))
 vi.mock('@renderer/hooks/useTopic', () => ({ isReusableEmptyTopic: isReusableEmptyTopicMock }))
 vi.mock('@renderer/hooks/useAssistant', () => ({
@@ -39,7 +43,7 @@ vi.mock('@renderer/databases', () => ({
   db: { topics: { add: dbTopicsAddMock } }
 }))
 vi.mock('@renderer/services/AssistantService', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@renderer/services/AssistantService')>()
+  const actual = await importOriginal<typeof AssistantServiceModule>()
   return {
     ...actual,
     // 固定新话题 id，便于断言跳转与入库参数
@@ -97,6 +101,7 @@ beforeEach(() => {
   ensureModelsMock.mockReset()
   ensureModelsMock.mockResolvedValue(undefined)
   openSmartMinappMock.mockReset()
+  handleToRechargeMock.mockReset()
   isReusableEmptyTopicMock.mockReset()
   isReusableEmptyTopicMock.mockResolvedValue(true)
   dbTopicsAddMock.mockReset()
@@ -247,6 +252,37 @@ describe('LandingPage', () => {
       expect.objectContaining({ id: 'home-push-gift', url: 'https://example.com/recharge' }),
       true
     )
+  })
+
+  it('opens official recharge page actions in the native recharge popup', async () => {
+    const origin = new URL(USER_UI_HOST).origin
+    getPushListMock.mockImplementation((pushType: string) =>
+      Promise.resolve(
+        pushType === 'cartoon'
+          ? [
+              {
+                id: 'gift',
+                pushType,
+                title: 'New user gift',
+                buttonText: 'Top up',
+                buttonUrl: `${origin}/login?redirect=/recharge`
+              }
+            ]
+          : []
+      )
+    )
+
+    render(
+      withStore(
+        <MemoryRouter initialEntries={['/']}>
+          <LandingPage assistant={assistant} activeTopic={topic} setActiveTopic={vi.fn()} />
+        </MemoryRouter>
+      )
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Top up' }))
+    expect(handleToRechargeMock).toHaveBeenCalledTimes(1)
+    expect(openSmartMinappMock).not.toHaveBeenCalled()
   })
 
   it('directs a user without models to the model setup page', async () => {

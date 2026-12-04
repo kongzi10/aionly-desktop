@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CacheService } from '../CacheService'
 import { applyRendererProfileStorage, ProfileGeneration, switchRendererProfile } from '../ProfileRendererRuntime'
-import { ACTIVE_PROFILE_STORAGE_KEY } from '../ProfileStorageService'
+import { ACTIVE_PROFILE_STORAGE_KEY, AUTH_TOKEN_META_KEY } from '../ProfileStorageService'
+import { getIdleMs, touchActivity } from '../SessionService'
 
 describe('switchRendererProfile', () => {
   it('invalidates work started before an account switch', () => {
@@ -178,6 +179,32 @@ describe('switchRendererProfile', () => {
 
     expect(CacheService.get('inputbar-draft')).toBeNull()
   })
+
+  it('resets session activity / guard state after the profile storage has been applied', async () => {
+    const calls: string[] = []
+    // 制造上一身份的活跃记录：切换后应被清零
+    touchActivity()
+
+    await switchRendererProfile(
+      { profileId: 'profile-b', bootstrap: { token: 'next-token' } },
+      {
+        flushStore: async () => undefined,
+        pauseStore: () => undefined,
+        closeDatabase: () => undefined,
+        applyProfileStorage: () => calls.push('storage'),
+        resetDatabase: () => undefined,
+        resetStore: () => undefined,
+        initializeProfile: () => {
+          // 初始化时上一身份的活跃记录已清零
+          calls.push(`activity-reset=${getIdleMs() === null}`)
+        },
+        notifyProfileChanged: () => undefined,
+        navigate: () => undefined
+      }
+    )
+
+    expect(calls).toEqual(['storage', 'activity-reset=true'])
+  })
 })
 
 describe('applyRendererProfileStorage', () => {
@@ -213,6 +240,24 @@ describe('applyRendererProfileStorage', () => {
     expect(localStorage.getItem(`profile:${profileId}:token`)).toBeNull()
     expect(localStorage.getItem(`profile:${profileId}:userSecretKey`)).toBeNull()
     expect(localStorage.getItem('serviceInfo')).toBeNull()
+  })
+
+  it('restores tokenMeta from the bootstrap into the profile namespace and clears the plain key', () => {
+    const meta = JSON.stringify({ issuedAt: 1, expiresAt: 2 })
+    localStorage.setItem(AUTH_TOKEN_META_KEY, meta)
+
+    applyRendererProfileStorage({ profileId, bootstrap: { token: 'next-token', tokenMeta: meta } })
+
+    expect(localStorage.getItem(`profile:${profileId}:${AUTH_TOKEN_META_KEY}`)).toBe(meta)
+    expect(localStorage.getItem(AUTH_TOKEN_META_KEY)).toBeNull()
+  })
+
+  it('removes stale tokenMeta when the bootstrap carries no tokenMeta (switching to an account without expiry info)', () => {
+    localStorage.setItem(`profile:${profileId}:${AUTH_TOKEN_META_KEY}`, '{"issuedAt":1,"expiresAt":2}')
+
+    applyRendererProfileStorage({ profileId, bootstrap: { token: 'next-token' } })
+
+    expect(localStorage.getItem(`profile:${profileId}:${AUTH_TOKEN_META_KEY}`)).toBeNull()
   })
 
   it('clears plain auth keys entirely when switching to the logged-out runtime', () => {
