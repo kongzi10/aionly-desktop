@@ -25,6 +25,8 @@ export const StyledMembershipModal = styled(Modal)`
   }
   &&& .ant-modal-content .ant-modal-body {
     padding: 0;
+    max-height: none;
+    overflow: hidden;
   }
   &&& .ant-modal-content .ant-modal-footer {
     margin: 0;
@@ -56,7 +58,7 @@ export const StyledMembershipModal = styled(Modal)`
   }
 `
 
-/** 弹窗内容根容器：定义局部变量，纵向布局；整体滚动容器 */
+/** 弹窗内容根容器：定义局部变量，纵向布局 */
 export const MembershipBody = styled.div`
   --mb-panel: #ffffff;
   --mb-text: #1f2329;
@@ -110,11 +112,8 @@ export const MembershipBody = styled.div`
     --mb-info-tip: #a6aab4;
   }
 
-  /* 缩放基准：随视口宽度等比变化（1200px 视口 = 1 基准），所有字号/间距/卡片尺寸以此为单位，
-     保证窗口缩小时文字与布局同步缩小，而不是只有弹窗变小、内容不变。
-     必须是「纯数」：calc() 不支持 长度÷长度，因此用 tan(atan2()) 技巧让 100vw 与 1200px 单位相消，
-     得到无量纲比值；再用 clamp 限制在 [0.72, 1] 保证极小窗口下可读 */
-  --mb-u: clamp(0.72, tan(atan2(100vw, 1200px)), 1);
+  /* 同时按窗口宽度和高度缩放，避免矮窗口中套餐内容溢出。 */
+  --mb-u: min(1, tan(atan2(100vw, 1200px)), tan(atan2(100vh, 650px)));
 
   position: relative;
   padding: calc(28px * var(--mb-u)) calc(36px * var(--mb-u)) calc(32px * var(--mb-u));
@@ -122,7 +121,7 @@ export const MembershipBody = styled.div`
   flex-direction: column;
   color: var(--mb-text);
   /* 高度由内容撑开，上限跟随窗口比例，避免撑破 antd wrap 层产生第二滚动条。
-     本层只做高度容器，滚动交给内部各栏（PlanMenu / ModelList） */
+     本层只做高度容器，模型列表独立滚动 */
   max-height: min(88vh, 820px);
   overflow: hidden;
 
@@ -262,13 +261,9 @@ export const ModelList = styled.div`
   overflow-y: auto;
   flex: 1;
   min-height: 0;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   &::-webkit-scrollbar {
-    width: 8px;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: rgba(113, 56, 20, 0.15);
-    border-radius: 4px;
+    display: none;
   }
 `
 
@@ -323,7 +318,6 @@ export const PlanMenu = styled.div`
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
 `
 
 /** 套餐卡列表 */
@@ -388,11 +382,12 @@ export const PlanCard = styled.div<{ $checked: boolean }>`
 `
 
 /**
- * 支付平台行右侧的弱提示：一行灰字 + 《购买须知》入口（与《免责协议》同为主题蓝链接），
+ * 支付平台下方的弱提示：一行灰字 + 《购买须知》入口（与《免责协议》同为主题蓝链接），
  * 点击从弹窗底部滑出「温馨提示」全文抽屉，不占主流程空间。
  */
 export const PayHint = styled.div`
-  display: inline-flex;
+  display: flex;
+  flex-basis: 100%;
   align-items: center;
   gap: calc(5px * var(--mb-u));
   font-size: calc(11.5px * var(--mb-u));
